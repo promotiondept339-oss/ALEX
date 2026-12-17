@@ -1,6 +1,7 @@
 package com.alex.assistant
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.Intent
 import android.os.Bundle
 import android.speech.RecognizerIntent
@@ -10,58 +11,64 @@ import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import android.widget.Toast
 import java.util.Locale
 
 class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private lateinit var status: TextView
     private lateinit var output: TextView
+    private lateinit var root: LinearLayout
     private var tts: TextToSpeech? = null
     private val requestSpeech = 4101
+    private val prefs by lazy { getSharedPreferences("alex_memory", MODE_PRIVATE) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         tts = TextToSpeech(this, this)
-
-        val root = LinearLayout(this).apply {
+        root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(28, 36, 28, 28)
+            setPadding(24, 28, 24, 24)
             setBackgroundColor(0xFFF5F7FB.toInt())
         }
-        val title = TextView(this).apply {
+        root.addView(TextView(this).apply {
             text = "ALEX"
             textSize = 32f
             setTextColor(0xFF172554.toInt())
             gravity = Gravity.CENTER
-        }
+        })
         status = TextView(this).apply {
-            text = "Your assistant is ready"
+            text = "আপনার সহকারী প্রস্তুত"
             textSize = 16f
             gravity = Gravity.CENTER
-            setPadding(0, 16, 0, 22)
+            setPadding(0, 12, 0, 18)
         }
         output = TextView(this).apply {
-            text = "হ্যালো! আমি Alex. কথা বলতে নিচের বাটনে চাপ দিন।\nHello! I'm Alex. Tap the microphone button to speak."
-            textSize = 18f
+            text = "হ্যালো! আমি Alex. কথা বলতে মাইক্রোফোনে চাপ দিন।"
+            textSize = 17f
             setTextColor(0xFF172033.toInt())
-            setPadding(18, 22, 18, 22)
+            setPadding(16, 20, 16, 20)
             setBackgroundColor(0xFFFFFFFF.toInt())
         }
-        val speak = Button(this).apply {
-            text = "🎙  Speak to Alex"
-            textSize = 18f
-            setOnClickListener { startSpeech() }
-        }
-        val about = TextView(this).apply {
-            text = "Milestone 1 • Tap-to-talk • Bangla + English\nBackground wake-word and online AI will be added only after separate testing and secure setup."
-            textSize = 13f
-            setPadding(4, 22, 4, 0)
-            setTextColor(0xFF596579.toInt())
-        }
-        root.addView(title)
         root.addView(status)
         root.addView(output, LinearLayout.LayoutParams(-1, 0, 1f))
-        root.addView(speak)
-        root.addView(about)
+        root.addView(Button(this).apply {
+            text = "🎙 কথা বলুন / Speak"
+            setOnClickListener { startSpeech() }
+        })
+        root.addView(Button(this).apply {
+            text = "📱 ফোনের অ্যাপ দেখুন"
+            setOnClickListener { showInstalledApps() }
+        })
+        root.addView(Button(this).apply {
+            text = "🧠 Alex-এর মেমোরি"
+            setOnClickListener { showMemory() }
+        })
+        root.addView(TextView(this).apply {
+            text = "Version 0.2 • Tap-to-talk • Local memory • App launcher\nHey Alex, online AI ও Hope Studio integration এখনো পরবর্তী ধাপ।"
+            textSize = 12f
+            setPadding(4, 16, 4, 0)
+            setTextColor(0xFF596579.toInt())
+        })
         setContentView(ScrollView(this).apply { addView(root) })
     }
 
@@ -73,9 +80,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
         try {
             startActivityForResult(intent, requestSpeech)
-            status.text = "Listening…"
+            status.text = "শুনছি…"
         } catch (_: Exception) {
-            status.text = "Speech recognition is unavailable on this phone."
+            status.text = "এই ফোনে speech recognition পাওয়া যাচ্ছে না।"
         }
     }
 
@@ -91,19 +98,72 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private fun handlePhrase(phrase: String) {
         val lower = phrase.lowercase(Locale.ROOT)
         val reply = when {
-            "hello" in lower || "হ্যালো" in phrase -> "Hello! আমি Alex. কীভাবে সাহায্য করতে পারি?"
-            "time" in lower || "সময়" in phrase || "সময়" in phrase -> "আপনার ফোনের ঘড়িতে বর্তমান সময় দেখতে পারেন।"
-            "who are you" in lower || "তুমি কে" in phrase -> "আমি Alex, আপনার personal assistant-এর প্রথম সংস্করণ।"
-            else -> "আপনি বলেছেন: $phrase\nআমি এখনো basic mode-এ আছি। Online AI যুক্ত হলে আরও ভালোভাবে উত্তর দিতে পারব।"
+            lower.startsWith("remember ") || phrase.startsWith("মনে রাখো ") || phrase.startsWith("মনে রেখো ") -> {
+                val value = phrase.substringAfter("remember ", "").takeIf { lower.startsWith("remember ") }
+                    ?: phrase.removePrefix("মনে রাখো ").removePrefix("মনে রেখো ")
+                prefs.edit().putString("note", value).apply()
+                "ঠিক আছে, এই তথ্যটি এই ফোনে Alex-এর লোকাল মেমোরিতে রাখা হয়েছে।"
+            }
+            "what do you remember" in lower || "মনে আছে" in phrase || "কি মনে রেখেছ" in phrase -> {
+                "Alex-এর মেমোরি: " + (prefs.getString("note", null) ?: "এখনো কিছু সেভ করা হয়নি।")
+            }
+            "forget memory" in lower || "সব ভুলে যাও" in phrase || "মেমোরি মুছো" in phrase -> {
+                prefs.edit().clear().apply()
+                "এই অ্যাপের লোকাল মেমোরি মুছে দেওয়া হয়েছে।"
+            }
+            "open apps" in lower || "অ্যাপ দেখাও" in phrase || "অ্যাপ খোলো" in phrase -> {
+                showInstalledApps()
+                "আপনার ফোনে পাওয়া যায় এমন অ্যাপের তালিকা দেখাচ্ছি।"
+            }
+            "hello" in lower || "হ্যালো" in phrase -> "হ্যালো! আমি Alex. কীভাবে সাহায্য করতে পারি?"
+            "who are you" in lower || "তুমি কে" in phrase -> "আমি Alex, আপনার ফোনের personal assistant-এর প্রাথমিক সংস্করণ।"
+            else -> "আপনি বলেছেন: $phrase\nআমি এখন basic mode-এ আছি। আরও কাজের জন্য পরবর্তী সংস্করণে secure AI service যুক্ত করতে হবে।"
         }
-        output.text = "You: $phrase\n\nAlex: $reply"
-        status.text = "Ready"
+        output.text = "আপনি: $phrase\n\nAlex: $reply"
+        status.text = "প্রস্তুত"
         tts?.speak(reply, TextToSpeech.QUEUE_FLUSH, null, "alex-reply")
+    }
+
+    @Suppress("DEPRECATION")
+    private fun showInstalledApps() {
+        val intent = Intent(Intent.ACTION_MAIN, null).addCategory(Intent.CATEGORY_LAUNCHER)
+        val apps = packageManager.queryIntentActivities(intent, 0)
+            .sortedBy { it.loadLabel(packageManager).toString().lowercase() }
+        if (apps.isEmpty()) {
+            Toast.makeText(this, "কোনো launchable app পাওয়া যায়নি", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val labels = apps.map { it.loadLabel(packageManager).toString() }.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle("ফোনের অ্যাপ")
+            .setItems(labels) { _, which ->
+                val item = apps[which]
+                val launch = packageManager.getLaunchIntentForPackage(item.activityInfo.packageName)
+                if (launch != null) startActivity(launch)
+            }
+            .setNegativeButton("বন্ধ", null)
+            .show()
+    }
+
+    private fun showMemory() {
+        val saved = prefs.getString("note", null) ?: "এখনো কোনো তথ্য সেভ করা হয়নি।"
+        AlertDialog.Builder(this)
+            .setTitle("Alex-এর লোকাল মেমোরি")
+            .setMessage(saved)
+            .setPositiveButton("ঠিক আছে", null)
+            .setNeutralButton("মুছে ফেলুন") { _, _ ->
+                prefs.edit().clear().apply()
+                Toast.makeText(this, "লোকাল মেমোরি মুছে ফেলা হয়েছে", Toast.LENGTH_SHORT).show()
+            }
+            .show()
     }
 
     override fun onInit(statusCode: Int) {
         if (statusCode == TextToSpeech.SUCCESS) {
-            tts?.language = Locale("bn", "BD")
+            val result = tts?.setLanguage(Locale("bn", "BD"))
+            if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) {
+                tts?.language = Locale.US
+            }
         }
     }
 
