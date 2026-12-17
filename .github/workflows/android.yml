@@ -2,7 +2,7 @@ name: Build Android APKs
 
 on:
   push:
-    branches: [ "main" ]
+    branches: [ "main", "feature/2035-control-plane" ]
   workflow_dispatch:
 
 permissions:
