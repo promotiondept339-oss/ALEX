@@ -1,10 +1,16 @@
 package com.alex.assistant
 
-import android.app.Activity
+import android.Manifest
 import android.app.AlertDialog
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
+import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
 import android.view.Gravity
 import android.widget.Button
@@ -12,18 +18,34 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import android.util.Base64
+import androidx.biometric.BiometricManager
+import androidx.biometric.BiometricPrompt
+import androidx.core.content.ContextCompat
+import androidx.fragment.app.FragmentActivity
+import java.security.KeyStore
 import java.util.Locale
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
 
-class MainActivity : Activity(), TextToSpeech.OnInitListener {
+class MainActivity : FragmentActivity(), TextToSpeech.OnInitListener {
     private lateinit var status: TextView
     private lateinit var output: TextView
     private lateinit var root: LinearLayout
     private var tts: TextToSpeech? = null
-    private val requestSpeech = 4101
-    private val prefs by lazy { getSharedPreferences("alex_memory", MODE_PRIVATE) }
+    private var speechRecognizer: SpeechRecognizer? = null
+    private var speechActive = false
+    private val prefs by lazy { getSharedPreferences("alex_secure_memory", MODE_PRIVATE) }
+    private val keyAlias = "alex_memory_aes_gcm_v1"
+    private val requestAudioPermission = 4102
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        migrateOldMemory()
         tts = TextToSpeech(this, this)
         root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -53,7 +75,11 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         root.addView(output, LinearLayout.LayoutParams(-1, 0, 1f))
         root.addView(Button(this).apply {
             text = "🎙 কথা বলুন / Speak"
-            setOnClickListener { startSpeech() }
+            setOnClickListener { requestSpeechConsent() }
+        })
+        root.addView(Button(this).apply {
+            text = "⛔ জরুরি বন্ধ / Emergency Stop"
+            setOnClickListener { emergencyStop() }
         })
         root.addView(Button(this).apply {
             text = "📱 ফোনের অ্যাপ দেখুন"
@@ -64,11 +90,11 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             setOnClickListener { showMemory() }
         })
         root.addView(Button(this).apply {
-            text = "🛡 নিরাপত্তা ও ব্যক্তিগত সুরক্ষা"
-            setOnClickListener { showSafetyInfo() }
+            text = "🛡 Privacy Dashboard"
+            setOnClickListener { showPrivacyDashboard() }
         })
         root.addView(TextView(this).apply {
-            text = "Version 0.3 • Tap-to-talk • Local memory • App launcher • Safety notice\nHey Alex, online AI ও Hope Studio integration এখনো পরবর্তী ধাপ।"
+            text = "Version 0.2 • Biometric lock • Encrypted local memory • Tap-to-talk\nHey Alex, online AI ও Hope Studio integration এখনো পরবর্তী ধাপ।"
             textSize = 12f
             setPadding(4, 16, 4, 0)
             setTextColor(0xFF596579.toInt())
@@ -76,43 +102,184 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         setContentView(ScrollView(this).apply { addView(root) })
     }
 
-    private fun startSpeech() {
+    private fun authenticate(reason: String, onSuccess: () -> Unit) {
+        val authenticators = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            BiometricManager.Authenticators.BIOMETRIC_STRONG or
+                BiometricManager.Authenticators.DEVICE_CREDENTIAL
+        } else {
+            BiometricManager.Authenticators.BIOMETRIC_STRONG
+        }
+        val manager = BiometricManager.from(this)
+        if (manager.canAuthenticate(authenticators) != BiometricManager.BIOMETRIC_SUCCESS) {
+            AlertDialog.Builder(this)
+                .setTitle("Biometric lock unavailable")
+                .setMessage("এই ফোনে supported fingerprint/face biometric বা device credential প্রস্তুত নেই। আগে ফোনের Settings-এ screen lock ও biometric সেট করুন।")
+                .setPositiveButton("ঠিক আছে", null)
+                .show()
+            return
+        }
+        val promptInfo = BiometricPrompt.PromptInfo.Builder()
+            .setTitle("Alex security check")
+            .setSubtitle(reason)
+            .setAllowedAuthenticators(authenticators)
+            .build()
+        val prompt = BiometricPrompt(
+            this,
+            ContextCompat.getMainExecutor(this),
+            object : BiometricPrompt.AuthenticationCallback() {
+                override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                    onSuccess()
+                }
+
+                override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                    status.text = "যাচাই বাতিল হয়েছে"
+                    Toast.makeText(this@MainActivity, "Access দেওয়া হয়নি", Toast.LENGTH_SHORT).show()
+                }
+
+                override fun onAuthenticationFailed() {
+                    Toast.makeText(this@MainActivity, "Biometric match হয়নি", Toast.LENGTH_SHORT).show()
+                }
+            }
+        )
+        prompt.authenticate(promptInfo)
+    }
+
+    private fun requestSpeechConsent() {
         AlertDialog.Builder(this)
             .setTitle("মাইক্রোফোন ও ভয়েস গোপনীয়তা")
-            .setMessage("আপনি Speak চাপলে Android speech recognition service চালু হবে। আপনার কথা সেই service/provider প্রক্রিয়া করতে পারে; Alex নিজে background-এ শুনছে না। পাসওয়ার্ড, OTP, PIN, ব্যাংক তথ্য বা খুব ব্যক্তিগত কথা বলবেন না। চালিয়ে যেতে সম্মতি দিন।")
-            .setPositiveButton("সম্মতি দিয়ে চালু করুন") { _, _ -> launchSpeechRecognizer() }
+            .setMessage("আপনি Speak চাপলে Alex শুধু এই সেশনের জন্য microphone permission চাইবে। Android speech recognition provider আপনার অডিও প্রক্রিয়া করতে পারে। Alex background-এ শুনবে না; অন্য app-এ গেলে বা Emergency Stop চাপলে listening বন্ধ হবে। পাসওয়ার্ড, OTP, PIN বা ব্যাংক তথ্য বলবেন না।")
+            .setPositiveButton("সম্মতি দিয়ে চালু করুন") { _, _ ->
+                if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) ==
+                    PackageManager.PERMISSION_GRANTED
+                ) {
+                    startListening()
+                } else {
+                    requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), requestAudioPermission)
+                }
+            }
             .setNegativeButton("বাতিল", null)
             .show()
     }
 
-    private fun launchSpeechRecognizer() {
-        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "bn-BD")
-            putExtra(RecognizerIntent.EXTRA_PROMPT, "বলুন / Speak")
-        }
-        try {
-            startActivityForResult(intent, requestSpeech)
-            status.text = "Speech service চালু হয়েছে…"
-        } catch (_: Exception) {
-            status.text = "এই ফোনে speech recognition পাওয়া যাচ্ছে না।"
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == requestAudioPermission) {
+            if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
+                startListening()
+            } else {
+                status.text = "Microphone permission দেওয়া হয়নি"
+                Toast.makeText(this, "Voice input-এর জন্য microphone permission প্রয়োজন", Toast.LENGTH_LONG).show()
+            }
         }
     }
 
-    private fun showSafetyInfo() {
-        AlertDialog.Builder(this)
-            .setTitle("Alex • নিরাপত্তা ও ব্যক্তিগত সুরক্ষা")
-            .setMessage(
-                "• Alex নিজে background-এ microphone চালু করে না; শুধু আপনার Speak action-এ Android speech service খোলে.\n\n" +
-                "• ভয়েস recognition আপনার নির্বাচিত Android/provider service প্রক্রিয়া করতে পারে.\n\n" +
-                "• মেমোরি এই অ্যাপের private local storage-এ থাকে, তবে এটি encrypted password vault নয়. গোপন/অতি সংবেদনশীল তথ্য সেভ করবেন না.\n\n" +
-                "• Alex password, OTP, PIN, card/bank তথ্য বা recovery code মনে রাখবে না.\n\n" +
-                "• এই build message পাঠানো, payment, delete বা account change করে না.\n\n" +
-                "• Alex এখন basic assistant; জরুরি বা স্বাস্থ্য-নিরাপত্তা বিষয়ে বিশ্বস্ত মানুষ/উপযুক্ত পেশাদারের বিকল্প নয়.\n\n" +
-                "• এই সংস্করণে internet, contacts, SMS, call-log বা notification permission চাওয়া হয় না."
-            )
-            .setPositiveButton("বুঝেছি", null)
-            .show()
+    private fun startListening() {
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+            status.text = "এই ফোনে speech recognition পাওয়া যাচ্ছে না।"
+            return
+        }
+        stopListening()
+        try {
+            speechRecognizer = SpeechRecognizer.createSpeechRecognizer(this).also { recognizer ->
+                recognizer.setRecognitionListener(object : RecognitionListener {
+                    override fun onReadyForSpeech(params: Bundle?) {
+                        speechActive = true
+                        status.text = "শুনছি… বন্ধ করতে Emergency Stop চাপুন"
+                    }
+                    override fun onBeginningOfSpeech() { }
+                    override fun onRmsChanged(rmsdB: Float) { }
+                    override fun onBufferReceived(buffer: ByteArray?) { }
+                    override fun onEndOfSpeech() { status.text = "কথা বুঝে নিচ্ছি…" }
+                    override fun onError(error: Int) {
+                        speechActive = false
+                        status.text = "Voice input বন্ধ হয়েছে (code $error)"
+                        releaseSpeechRecognizer()
+                    }
+                    override fun onResults(results: Bundle?) {
+                        speechActive = false
+                        val phrase = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                            ?.firstOrNull().orEmpty()
+                        releaseSpeechRecognizer()
+                        if (phrase.isNotBlank()) handlePhrase(phrase)
+                        else status.text = "কথা বোঝা যায়নি, আবার চেষ্টা করুন"
+                    }
+                    override fun onPartialResults(partialResults: Bundle?) { }
+                    override fun onEvent(eventType: Int, params: Bundle?) { }
+                })
+            }
+            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE, "bn-BD")
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "bn-BD")
+                putExtra(RecognizerIntent.EXTRA_PROMPT, "বলুন / Speak")
+                putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
+            }
+            speechActive = true
+            status.text = "শুনছি…"
+            speechRecognizer?.startListening(intent)
+        } catch (_: Exception) {
+            speechActive = false
+            releaseSpeechRecognizer()
+            status.text = "Speech service চালু করা যায়নি"
+        }
+    }
+
+    private fun releaseSpeechRecognizer() {
+        try {
+            speechRecognizer?.destroy()
+        } catch (_: Exception) {
+        }
+        speechRecognizer = null
+        speechActive = false
+    }
+
+    private fun emergencyStop() {
+        try {
+            speechRecognizer?.cancel()
+        } catch (_: Exception) {
+        }
+        releaseSpeechRecognizer()
+        tts?.stop()
+        output.text = "Alex-এর চলমান voice session বন্ধ করা হয়েছে।"
+        status.text = "জরুরি বন্ধ সক্রিয় • Alex এখন শুনছে না"
+    }
+
+    private fun showPrivacyDashboard() {
+        authenticate("Privacy Dashboard খুলতে পরিচয় যাচাই করুন") {
+            val mic = if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) ==
+                PackageManager.PERMISSION_GRANTED
+            ) "Granted (শুধু Speak চাপলে ব্যবহৃত)" else "Not granted"
+            val message = "SECURITY & PRIVACY\n\n" +
+                "App lock: Android biometric / device credential\n" +
+                "Memory: AES-GCM encryption with Android Keystore key\n" +
+                "Microphone: $mic\n" +
+                "Listening: শুধু user-started session; background listening নেই\n" +
+                "Emergency Stop: speech recognition ও Alex TTS বন্ধ করে\n\n" +
+                "এই build internet, contacts, SMS, call log, notifications বা location permission নেয় না।\n\n" +
+                "Voice privacy: Android speech recognition provider অডিও প্রক্রিয়া করতে পারে।\n" +
+                "Note: biometrics device support/enrolment-এর ওপর নির্ভর করে। এটি independent security audit নয়।"
+            AlertDialog.Builder(this)
+                .setTitle("Alex • Privacy Dashboard")
+                .setMessage(message)
+                .setPositiveButton("ঠিক আছে", null)
+                .setNeutralButton("Phone app settings") { _, _ -> openAppSettings() }
+                .setNegativeButton("মেমোরি মুছুন") { _, _ ->
+                    authenticate("সব saved memory স্থায়ীভাবে মুছতে যাচাই করুন") {
+                        clearEncryptedMemory()
+                        Toast.makeText(this, "Encrypted memory মুছে ফেলা হয়েছে", Toast.LENGTH_LONG).show()
+                    }
+                }
+                .show()
+        }
+    }
+
+    private fun openAppSettings() {
+        val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))
+        startActivity(intent)
     }
 
     private fun looksSensitive(value: String): Boolean {
@@ -125,13 +292,64 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         return patterns.any { it.containsMatchIn(value) }
     }
 
-    @Deprecated("Deprecated by Android; retained for broad device compatibility")
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == requestSpeech && resultCode == RESULT_OK) {
-            val phrase = data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull().orEmpty()
-            if (phrase.isNotBlank()) handlePhrase(phrase)
+    private fun getOrCreateKey(): SecretKey {
+        val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        val existing = keyStore.getKey(keyAlias, null)
+        if (existing is SecretKey) return existing
+        val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
+        val spec = KeyGenParameterSpec.Builder(
+            keyAlias,
+            KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
+        )
+            .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+            .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+            .setRandomizedEncryptionRequired(true)
+            .setKeySize(256)
+            .build()
+        generator.init(spec)
+        return generator.generateKey()
+    }
+
+    private fun saveEncryptedMemory(value: String) {
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey())
+        val encrypted = cipher.doFinal(value.toByteArray(Charsets.UTF_8))
+        prefs.edit()
+            .putString("memory_iv", Base64.encodeToString(cipher.iv, Base64.NO_WRAP))
+            .putString("memory_ciphertext", Base64.encodeToString(encrypted, Base64.NO_WRAP))
+            .apply()
+    }
+
+    private fun readEncryptedMemory(): String? {
+        val ivText = prefs.getString("memory_iv", null) ?: return null
+        val cipherText = prefs.getString("memory_ciphertext", null) ?: return null
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        val iv = Base64.decode(ivText, Base64.NO_WRAP)
+        val encrypted = Base64.decode(cipherText, Base64.NO_WRAP)
+        cipher.init(Cipher.DECRYPT_MODE, getOrCreateKey(), GCMParameterSpec(128, iv))
+        return String(cipher.doFinal(encrypted), Charsets.UTF_8)
+    }
+
+    private fun clearEncryptedMemory() {
+        prefs.edit().clear().apply()
+    }
+
+    private fun migrateOldMemory() {
+        val oldPrefs = getSharedPreferences("alex_memory", MODE_PRIVATE)
+        val oldNote = oldPrefs.getString("note", null)
+        if (!oldNote.isNullOrBlank()) {
+            try {
+                saveEncryptedMemory(oldNote)
+                oldPrefs.edit().remove("note").apply()
+            } catch (_: Exception) {
+                Toast.makeText(this, "পুরোনো memory নিরাপদে migrate করা যায়নি", Toast.LENGTH_LONG).show()
+            }
         }
+    }
+
+    @Deprecated("Deprecated by Android; retained for broad device compatibility")
+    override fun onBackPressed() {
+        if (speechActive) emergencyStop() else super.onBackPressed()
     }
 
     private fun handlePhrase(phrase: String) {
@@ -145,10 +363,16 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 } else {
                     AlertDialog.Builder(this)
                         .setTitle("মেমোরিতে সংরক্ষণ করবেন?")
-                        .setMessage("এই তথ্যটি Alex-এর private local storage-এ থাকবে। এটি encrypted vault নয়। সংরক্ষণ করবেন?\n\n$value")
+                        .setMessage("তথ্যটি AES-GCM encryption দিয়ে সেভ হবে এবং মেমোরি খুলতে biometric/device lock লাগবে। সংরক্ষণ করবেন?\n\n$value")
                         .setPositiveButton("সংরক্ষণ") { _, _ ->
-                            prefs.edit().putString("note", value).apply()
-                            output.text = "Alex: তথ্যটি লোকাল মেমোরিতে সংরক্ষিত হয়েছে।"
+                            authenticate("Memory save করতে পরিচয় যাচাই করুন") {
+                                try {
+                                    saveEncryptedMemory(value)
+                                    output.text = "Alex: তথ্যটি encrypted local memory-তে সংরক্ষিত হয়েছে।"
+                                } catch (_: Exception) {
+                                    output.text = "Alex: নিরাপদে memory save করা যায়নি।"
+                                }
+                            }
                         }
                         .setNegativeButton("বাতিল", null)
                         .show()
@@ -156,11 +380,15 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 }
             }
             "what do you remember" in lower || "মনে আছে" in phrase || "কি মনে রেখেছ" in phrase -> {
-                "Alex-এর মেমোরি: " + (prefs.getString("note", null) ?: "এখনো কিছু সেভ করা হয়নি।")
+                showMemory()
+                "মেমোরি দেখতে biometric যাচাই প্রয়োজন।"
             }
             "forget memory" in lower || "সব ভুলে যাও" in phrase || "মেমোরি মুছো" in phrase -> {
-                prefs.edit().clear().apply()
-                "এই অ্যাপের লোকাল মেমোরি মুছে দেওয়া হয়েছে।"
+                authenticate("Memory delete করতে পরিচয় যাচাই করুন") {
+                    clearEncryptedMemory()
+                    output.text = "Alex: encrypted memory মুছে দেওয়া হয়েছে।"
+                }
+                "মেমোরি মুছতে পরিচয় যাচাই প্রয়োজন।"
             }
             "open apps" in lower || "অ্যাপ দেখাও" in phrase || "অ্যাপ খোলো" in phrase -> {
                 showInstalledApps()
@@ -172,7 +400,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
         output.text = "আপনি: $phrase\n\nAlex: $reply"
         status.text = "প্রস্তুত"
-        tts?.speak(reply, TextToSpeech.QUEUE_FLUSH, null, "alex-reply")
+        if (!reply.contains("যাচাই") && !reply.contains("biometric")) {
+            tts?.speak(reply, TextToSpeech.QUEUE_FLUSH, null, "alex-reply")
+        }
     }
 
     @Suppress("DEPRECATION")
@@ -197,16 +427,24 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     private fun showMemory() {
-        val saved = prefs.getString("note", null) ?: "এখনো কোনো তথ্য সেভ করা হয়নি।"
-        AlertDialog.Builder(this)
-            .setTitle("Alex-এর লোকাল মেমোরি")
-            .setMessage(saved)
-            .setPositiveButton("ঠিক আছে", null)
-            .setNeutralButton("মুছে ফেলুন") { _, _ ->
-                prefs.edit().clear().apply()
-                Toast.makeText(this, "লোকাল মেমোরি মুছে ফেলা হয়েছে", Toast.LENGTH_SHORT).show()
+        authenticate("Private memory দেখতে পরিচয় যাচাই করুন") {
+            val saved = try {
+                readEncryptedMemory() ?: "এখনো কোনো তথ্য সেভ করা হয়নি।"
+            } catch (_: Exception) {
+                "Memory decrypt করা যায়নি। নিরাপত্তার জন্য কোনো plaintext fallback দেখানো হচ্ছে না।"
             }
-            .show()
+            AlertDialog.Builder(this)
+                .setTitle("Alex-এর encrypted memory")
+                .setMessage(saved)
+                .setPositiveButton("ঠিক আছে", null)
+                .setNeutralButton("মুছে ফেলুন") { _, _ ->
+                    authenticate("Memory delete করতে আবার যাচাই করুন") {
+                        clearEncryptedMemory()
+                        Toast.makeText(this, "Encrypted memory মুছে ফেলা হয়েছে", Toast.LENGTH_SHORT).show()
+                    }
+                }
+                .show()
+        }
     }
 
     override fun onInit(statusCode: Int) {
@@ -218,8 +456,13 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
     }
 
+    override fun onPause() {
+        if (speechActive) emergencyStop()
+        super.onPause()
+    }
+
     override fun onDestroy() {
-        tts?.stop()
+        emergencyStop()
         tts?.shutdown()
         super.onDestroy()
     }
