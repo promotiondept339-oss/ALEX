@@ -160,9 +160,9 @@ class MainActivity : FragmentActivity(), TextToSpeech.OnInitListener {
         popup.isOutsideTouchable = true
         popup.elevation = 24f
         item("⌂   Alex Home") { popup.dismiss() }
-        item("🌐   Smart Browser") {
+        item("🌐   Alex Web Browser") {
             popup.dismiss()
-            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com")))
+            startActivity(Intent(this, AlexBrowserActivity::class.java))
         }
         item("🛡   Cyber Safety Lab") {
             popup.dismiss()
