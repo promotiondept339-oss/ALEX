@@ -34,7 +34,7 @@ class AlexBrowserActivity : Activity() {
         address = EditText(this).apply {
             hint = "Search or enter an HTTPS website"
             textSize = 14f
-            singleLine = true
+            setSingleLine(true)
             setTextColor(Color.WHITE)
             setHintTextColor(0xFF8DA5C5.toInt())
             setBackgroundColor(0xFF13233B.toInt())
