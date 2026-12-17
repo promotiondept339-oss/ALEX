@@ -94,6 +94,10 @@ class MainActivity : FragmentActivity(), TextToSpeech.OnInitListener {
             setOnClickListener { startActivity(Intent(this@MainActivity, GuitarCoachActivity::class.java)) }
         })
         root.addView(Button(this).apply {
+            text = "🎧 Alex Stem Studio"
+            setOnClickListener { startActivity(Intent(this@MainActivity, StemStudioActivity::class.java)) }
+        })
+        root.addView(Button(this).apply {
             text = "🛡 Privacy Dashboard"
             setOnClickListener { showPrivacyDashboard() }
         })
