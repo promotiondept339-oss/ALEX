@@ -35,3 +35,23 @@ The selected calling direction is internet-to-ordinary-phone calling, not Alex-t
 
 ## Implementation status
 This document records the product/security requirements only. It is not yet implemented in the Android app or backend. The next implementation step is to add owner enrollment, device registration, fail-closed session checks, and tests before enabling any calling provider.
+
+## Alex Calling Module — implementation boundary
+
+### Supported product behaviour
+- Support two calling paths: free internet app-to-app calling when both parties use the same supported service, and low-cost calls to Bangladesh mobile/landline numbers through a legitimate, connected provider.
+- Do not build Alex-to-Alex calling, caller-ID spoofing, anonymous PSTN calling, SIM-box functions, carrier-billing bypass, or network cracking.
+- Show a cost estimate and provider/rate caveats before any paid call.
+- Require owner approval for every paid call. Emergency Stop blocks all call initiation.
+- Track call duration and provider-reported charges where a supported provider interface makes that data available. Do not fabricate call records or claim an estimate is an actual billed amount.
+- Keep contact permissions, microphone access, call history, and any provider credentials protected. Never store provider passwords in the APK.
+
+### Initial Bangladesh provider planning snapshot
+- Alaap Cloud individual published snapshot: BDT 100/month, 250 domestic minutes, then BDT 0.35/minute; VAT applies. Confirm current eligibility, rates, setup requirements, and provider integration options before activation.
+- Link3 IPTSP published snapshot: BDT 0.30–0.40/minute for domestic mobile/landline calls, plus VAT; line fees and eligibility must be confirmed. Link3-to-Link3 IP calls are advertised as free.
+- These are planning references, not a live tariff feed or a guarantee of service availability. Keep rates configurable and mark them unverified until rechecked with the provider.
+
+### Implementation status
+- Added a Kotlin calling planner that estimates costs, prefers a supported free app-to-app route when explicitly confirmed, and requires paid-call approval.
+- Provider records start disconnected. The planner does not make calls, authenticate to providers, or claim that a provider is integrated.
+- A real PSTN integration still requires provider-approved API/SIP documentation, account setup by the account holder, secure backend credential storage, Android call UI/permissions, and end-to-end tests. Do not enable paid calling until those gates pass.
