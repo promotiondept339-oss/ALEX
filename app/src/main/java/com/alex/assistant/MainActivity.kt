@@ -90,6 +90,10 @@ class MainActivity : FragmentActivity(), TextToSpeech.OnInitListener {
             setOnClickListener { showMemory() }
         })
         root.addView(Button(this).apply {
+            text = "🎸 Alex Guitar Teacher"
+            setOnClickListener { startActivity(Intent(this@MainActivity, GuitarCoachActivity::class.java)) }
+        })
+        root.addView(Button(this).apply {
             text = "🛡 Privacy Dashboard"
             setOnClickListener { showPrivacyDashboard() }
         })
