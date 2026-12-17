@@ -109,7 +109,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 "• Alex password, OTP, PIN, card/bank তথ্য বা recovery code মনে রাখবে না.\n\n" +
                 "• এই build message পাঠানো, payment, delete বা account change করে না.\n\n" +
                 "• Alex এখন basic assistant; জরুরি বা স্বাস্থ্য-নিরাপত্তা বিষয়ে বিশ্বস্ত মানুষ/উপযুক্ত পেশাদারের বিকল্প নয়.\n\n" +
-                "• এই সংস্করণে internet, contacts, SMS, call-log বা notification permission চাওয়া হয়."
+                "• এই সংস্করণে internet, contacts, SMS, call-log বা notification permission চাওয়া হয় না."
             )
             .setPositiveButton("বুঝেছি", null)
             .show()
