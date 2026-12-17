@@ -98,13 +98,13 @@ object AlexCallingPlanner {
         val best = if (alaapEstimate <= linkEstimate) {
             AlexCallEstimate(
                 alaapCloud.route, alaapEstimate.setScale(2, RoundingMode.HALF_UP),
-                true, false,
+                true, true,
                 "Alaap Cloud is a planning estimate only. Provider account is not connected; monthly fee and VAT may apply."
             )
         } else {
             AlexCallEstimate(
                 link3.route, linkEstimate.setScale(2, RoundingMode.HALF_UP),
-                true, false,
+                true, true,
                 "Link3 is a planning estimate only. Provider account is not connected; VAT and any line charges may apply."
             )
         }
