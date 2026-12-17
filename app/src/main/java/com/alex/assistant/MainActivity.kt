@@ -47,67 +47,150 @@ class MainActivity : FragmentActivity(), TextToSpeech.OnInitListener {
         super.onCreate(savedInstanceState)
         migrateOldMemory()
         tts = TextToSpeech(this, this)
+
         root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(24, 28, 24, 24)
-            setBackgroundColor(0xFFF5F7FB.toInt())
+            setPadding(20, 18, 20, 18)
+            setBackgroundColor(0xFF030713.toInt())
         }
-        root.addView(TextView(this).apply {
-            text = "ALEX"
-            textSize = 32f
-            setTextColor(0xFF172554.toInt())
+        val top = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val menu = Button(this).apply {
+            text = "☰"
+            textSize = 23f
+            setTextColor(0xFF8BEAFF.toInt())
+            setBackgroundColor(0xFF101A31.toInt())
+            setOnClickListener { showSideMenu() }
+        }
+        val brand = TextView(this).apply {
+            text = "A L E X"
+            textSize = 22f
+            setTypeface(null, android.graphics.Typeface.BOLD)
+            setTextColor(0xFFEAFBFF.toInt())
             gravity = Gravity.CENTER
-        })
+        }
+        val statusPill = TextView(this).apply {
+            text = "● READY"
+            textSize = 11f
+            setTextColor(0xFF70F5D2.toInt())
+            gravity = Gravity.CENTER
+        }
+        top.addView(menu, LinearLayout.LayoutParams(54, 52))
+        top.addView(brand, LinearLayout.LayoutParams(0, 52, 1f))
+        top.addView(statusPill, LinearLayout.LayoutParams(76, 52))
+        root.addView(top)
+
         status = TextView(this).apply {
-            text = "আপনার সহকারী প্রস্তুত"
-            textSize = 16f
+            text = "YOUR PERSONAL INTELLIGENCE"
+            textSize = 11f
+            letterSpacing = 0.18f
             gravity = Gravity.CENTER
-            setPadding(0, 12, 0, 18)
-        }
-        output = TextView(this).apply {
-            text = "হ্যালো! আমি Alex. কথা বলতে মাইক্রোফোনে চাপ দিন।"
-            textSize = 17f
-            setTextColor(0xFF172033.toInt())
-            setPadding(16, 20, 16, 20)
-            setBackgroundColor(0xFFFFFFFF.toInt())
+            setTextColor(0xFF6DA9D8.toInt())
+            setPadding(0, 18, 0, 4)
         }
         root.addView(status)
-        root.addView(output, LinearLayout.LayoutParams(-1, 0, 1f))
-        root.addView(Button(this).apply {
-            text = "🎙 কথা বলুন / Speak"
+
+        val core = AlexCoreView(this)
+        root.addView(core, LinearLayout.LayoutParams(-1, 0, 1f))
+
+        output = TextView(this).apply {
+            text = "হ্যালো Raihan. আমি প্রস্তুত। কথা বলতে microphone চাপুন।"
+            textSize = 15f
+            gravity = Gravity.CENTER
+            setTextColor(0xFFEAF6FF.toInt())
+            setPadding(14, 12, 14, 12)
+            setBackgroundColor(0xFF0B1426.toInt())
+        }
+        root.addView(output, LinearLayout.LayoutParams(-1, -2))
+
+        val speak = Button(this).apply {
+            text = "🎙  TAP TO SPEAK"
+            textSize = 16f
+            setTextColor(0xFFFFFFFF.toInt())
+            setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xFF075BCB.toInt()))
             setOnClickListener { requestSpeechConsent() }
-        })
-        root.addView(Button(this).apply {
-            text = "⛔ জরুরি বন্ধ / Emergency Stop"
+        }
+        val stop = Button(this).apply {
+            text = "■  EMERGENCY STOP"
+            textSize = 11f
+            setTextColor(0xFFFFB8C0.toInt())
+            setBackgroundColor(0xFF24101B.toInt())
             setOnClickListener { emergencyStop() }
-        })
-        root.addView(Button(this).apply {
-            text = "📱 ফোনের অ্যাপ দেখুন"
-            setOnClickListener { showInstalledApps() }
-        })
-        root.addView(Button(this).apply {
-            text = "🧠 Alex-এর মেমোরি"
-            setOnClickListener { showMemory() }
-        })
-        root.addView(Button(this).apply {
-            text = "🎸 Alex Guitar Teacher"
-            setOnClickListener { startActivity(Intent(this@MainActivity, GuitarCoachActivity::class.java)) }
-        })
-        root.addView(Button(this).apply {
-            text = "🎧 Alex Stem Studio"
-            setOnClickListener { startActivity(Intent(this@MainActivity, StemStudioActivity::class.java)) }
-        })
-        root.addView(Button(this).apply {
-            text = "🛡 Privacy Dashboard"
-            setOnClickListener { showPrivacyDashboard() }
-        })
+        }
+        root.addView(speak, LinearLayout.LayoutParams(-1, 58).apply { topMargin = 12 })
+        root.addView(stop, LinearLayout.LayoutParams(-1, 42).apply { topMargin = 8 })
         root.addView(TextView(this).apply {
-            text = "Version 0.2 • Biometric lock • Encrypted local memory • Tap-to-talk\nHey Alex, online AI ও Hope Studio integration এখনো পরবর্তী ধাপ।"
-            textSize = 12f
-            setPadding(4, 16, 4, 0)
-            setTextColor(0xFF596579.toInt())
+            text = "ALEX CORE  •  VOICE SESSION IS USER-CONTROLLED"
+            textSize = 9f
+            gravity = Gravity.CENTER
+            setTextColor(0xFF55718E.toInt())
+            setPadding(0, 12, 0, 0)
         })
-        setContentView(ScrollView(this).apply { addView(root) })
+        setContentView(root)
+    }
+
+    private fun showSideMenu() {
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(22, 34, 18, 24)
+            setBackgroundColor(0xFF091426.toInt())
+        }
+        panel.addView(TextView(this).apply {
+            text = "ALEX  /  COMMAND DECK"
+            textSize = 18f
+            setTypeface(null, android.graphics.Typeface.BOLD)
+            setTextColor(0xFF8BEAFF.toInt())
+            setPadding(0, 0, 0, 22)
+        })
+        fun item(label: String, action: () -> Unit) {
+            val b = Button(this).apply {
+                text = label
+                textSize = 14f
+                gravity = Gravity.CENTER_VERTICAL
+                setTextColor(0xFFE5F3FF.toInt())
+                setBackgroundColor(0xFF13233B.toInt())
+                setOnClickListener { action() }
+            }
+            panel.addView(b, LinearLayout.LayoutParams(-1, 52).apply { bottomMargin = 9 })
+        }
+        val popup = android.widget.PopupWindow(panel, (resources.displayMetrics.widthPixels * 0.82f).toInt(), -1, true)
+        popup.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(0xFF091426.toInt()))
+        popup.isOutsideTouchable = true
+        popup.elevation = 24f
+        item("⌂   Alex Home") { popup.dismiss() }
+        item("🌐   Smart Browser") {
+            popup.dismiss()
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com")))
+        }
+        item("🛡   Cyber Safety Lab") {
+            popup.dismiss()
+            AlertDialog.Builder(this).setTitle("Alex • Defensive Cyber Lab")
+                .setMessage("Learn to protect your own phone and accounts:\n\n• Permission and privacy checks\n• Phishing and scam awareness\n• Password and passkey safety\n• Wi-Fi and router security basics\n• Safe practice in legal training labs\n\nAlex will not break into accounts, bypass access controls, steal credentials, or attack devices.")
+                .setPositiveButton("Got it", null).show()
+        }
+        item("🎸   Guitar Coach & Tone Lab") {
+            popup.dismiss()
+            startActivity(Intent(this, GuitarCoachActivity::class.java))
+        }
+        item("🎧   Stem Studio") {
+            popup.dismiss()
+            startActivity(Intent(this, StemStudioActivity::class.java))
+        }
+        item("🔊   Tube Amp Player") {
+            popup.dismiss()
+            startActivity(Intent(this, AlexAmpPlayerActivity::class.java))
+        }
+        item("🏢   Hope Studio") {
+            popup.dismiss()
+            startActivity(Intent(this, DashboardActivity::class.java))
+        }
+        item("🧠   Alex Memory") { popup.dismiss(); showMemory() }
+        item("📱   Phone Apps") { popup.dismiss(); showInstalledApps() }
+        item("🔐   Privacy & Security") { popup.dismiss(); showPrivacyDashboard() }
+        item("✕   Close") { popup.dismiss() }
+        popup.showAtLocation(root, Gravity.START or Gravity.TOP, 0, 0)
     }
 
     private fun authenticate(reason: String, onSuccess: () -> Unit) {
