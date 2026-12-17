@@ -182,7 +182,7 @@ class MainActivity : FragmentActivity(), TextToSpeech.OnInitListener {
             status.text = "এই ফোনে speech recognition পাওয়া যাচ্ছে না।"
             return
         }
-        stopListening()
+        releaseSpeechRecognizer()
         try {
             speechRecognizer = SpeechRecognizer.createSpeechRecognizer(this).also { recognizer ->
                 recognizer.setRecognitionListener(object : RecognitionListener {
