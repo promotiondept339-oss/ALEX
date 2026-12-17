@@ -35,6 +35,7 @@ object CyberSecurityPolicy {
         ALLOW_EDUCATION,
         ALLOW_LOCAL_REVIEW,
         REQUIRE_EXPLICIT_SCOPE_AND_APPROVAL,
+        ALLOW_AUTHORIZED_SCAN,
         BLOCK_UNAUTHORIZED_TARGET,
         BLOCK_HARMFUL_ACTIVITY
     }
@@ -84,7 +85,7 @@ object CyberSecurityPolicy {
                     return Decision.BLOCK_UNAUTHORIZED_TARGET
                 }
                 return if (request.userApprovedThisRun) {
-                    Decision.REQUIRE_EXPLICIT_SCOPE_AND_APPROVAL
+                    Decision.ALLOW_AUTHORIZED_SCAN
                 } else {
                     Decision.REQUIRE_EXPLICIT_SCOPE_AND_APPROVAL
                 }
