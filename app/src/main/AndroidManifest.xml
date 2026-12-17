@@ -16,6 +16,7 @@
         android:theme="@android:style/Theme.Material.Light.NoActionBar"
         android:supportsRtl="true">
         <activity android:name=".GuitarCoachActivity" android:exported="false" />
+        <activity android:name=".StemStudioActivity" android:exported="false" />
         <activity
             android:name=".DashboardActivity"
             android:exported="true" />
