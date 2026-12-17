@@ -120,4 +120,18 @@ Play slowly, listen for each note, and keep the rhythm even.
 
 ## Implementation status
 
-The existing Kotlin lesson planner is a starter exercise-plan model. This document defines the personalized course structure. It does **not** mean that audio analysis, a tuner, a metronome, preset editing, Cube Baby/GNX 3000 communication, or lesson-progress sync has been implemented. Those require separate implementation and testing.
+The development branch now includes:
+- the personalized course specification in this document;
+- a Kotlin lesson-plan model for starter practice steps;
+- an offline Android Guitar Coach screen with six selectable lesson areas and locally saved completion progress;
+- a button on the Alex home screen to open Guitar Coach.
+
+Still not implemented or verified:
+- live audio analysis and corrective feedback;
+- microphone-based tuner DSP;
+- metronome playback;
+- preset editing or transfer;
+- Cube Baby / Digitech GNX 3000 communication;
+- cloud lesson-progress sync.
+
+The new Android changes have not yet passed a verified GitHub Actions build, so do not install or treat this development branch as a tested release until the build succeeds and the APK is tested on the phone.
