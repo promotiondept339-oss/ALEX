@@ -63,8 +63,12 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             text = "🧠 Alex-এর মেমোরি"
             setOnClickListener { showMemory() }
         })
+        root.addView(Button(this).apply {
+            text = "🛡 নিরাপত্তা ও ব্যক্তিগত সুরক্ষা"
+            setOnClickListener { showSafetyInfo() }
+        })
         root.addView(TextView(this).apply {
-            text = "Version 0.2 • Tap-to-talk • Local memory • App launcher\nHey Alex, online AI ও Hope Studio integration এখনো পরবর্তী ধাপ।"
+            text = "Version 0.3 • Tap-to-talk • Local memory • App launcher • Safety notice\nHey Alex, online AI ও Hope Studio integration এখনো পরবর্তী ধাপ।"
             textSize = 12f
             setPadding(4, 16, 4, 0)
             setTextColor(0xFF596579.toInt())
@@ -73,6 +77,15 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     private fun startSpeech() {
+        AlertDialog.Builder(this)
+            .setTitle("মাইক্রোফোন ও ভয়েস গোপনীয়তা")
+            .setMessage("আপনি Speak চাপলে Android speech recognition service চালু হবে। আপনার কথা সেই service/provider প্রক্রিয়া করতে পারে; Alex নিজে background-এ শুনছে না। পাসওয়ার্ড, OTP, PIN, ব্যাংক তথ্য বা খুব ব্যক্তিগত কথা বলবেন না। চালিয়ে যেতে সম্মতি দিন।")
+            .setPositiveButton("সম্মতি দিয়ে চালু করুন") { _, _ -> launchSpeechRecognizer() }
+            .setNegativeButton("বাতিল", null)
+            .show()
+    }
+
+    private fun launchSpeechRecognizer() {
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, "bn-BD")
@@ -80,10 +93,36 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
         try {
             startActivityForResult(intent, requestSpeech)
-            status.text = "শুনছি…"
+            status.text = "Speech service চালু হয়েছে…"
         } catch (_: Exception) {
             status.text = "এই ফোনে speech recognition পাওয়া যাচ্ছে না।"
         }
+    }
+
+    private fun showSafetyInfo() {
+        AlertDialog.Builder(this)
+            .setTitle("Alex • নিরাপত্তা ও ব্যক্তিগত সুরক্ষা")
+            .setMessage(
+                "• Alex নিজে background-এ microphone চালু করে না; শুধু আপনার Speak action-এ Android speech service খোলে.\n\n" +
+                "• ভয়েস recognition আপনার নির্বাচিত Android/provider service প্রক্রিয়া করতে পারে.\n\n" +
+                "• মেমোরি এই অ্যাপের private local storage-এ থাকে, তবে এটি encrypted password vault নয়. গোপন/অতি সংবেদনশীল তথ্য সেভ করবেন না.\n\n" +
+                "• Alex password, OTP, PIN, card/bank তথ্য বা recovery code মনে রাখবে না.\n\n" +
+                "• এই build message পাঠানো, payment, delete বা account change করে না.\n\n" +
+                "• Alex এখন basic assistant; জরুরি বা স্বাস্থ্য-নিরাপত্তা বিষয়ে বিশ্বস্ত মানুষ/উপযুক্ত পেশাদারের বিকল্প নয়.\n\n" +
+                "• এই সংস্করণে internet, contacts, SMS, call-log বা notification permission চাওয়া হয়."
+            )
+            .setPositiveButton("বুঝেছি", null)
+            .show()
+    }
+
+    private fun looksSensitive(value: String): Boolean {
+        val patterns = listOf(
+            Regex("(?i)\\b(password|passcode|otp|one.?time.?password|pin|cvv|cvc|recovery code|secret key)\\b"),
+            Regex("(?i)(পাসওয়ার্ড|পাসকোড|ওটিপি|পিন|গোপন কোড|কার্ড নম্বর|ব্যাংক তথ্য)"),
+            Regex("\\b\\d{4,8}\\b"),
+            Regex("\\b(?:\\d[ -]*?){13,19}\\b")
+        )
+        return patterns.any { it.containsMatchIn(value) }
     }
 
     @Deprecated("Deprecated by Android; retained for broad device compatibility")
@@ -101,8 +140,20 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             lower.startsWith("remember ") || phrase.startsWith("মনে রাখো ") || phrase.startsWith("মনে রেখো ") -> {
                 val value = phrase.substringAfter("remember ", "").takeIf { lower.startsWith("remember ") }
                     ?: phrase.removePrefix("মনে রাখো ").removePrefix("মনে রেখো ")
-                prefs.edit().putString("note", value).apply()
-                "ঠিক আছে, এই তথ্যটি এই ফোনে Alex-এর লোকাল মেমোরিতে রাখা হয়েছে।"
+                if (value.isBlank() || looksSensitive(value)) {
+                    "নিরাপত্তার জন্য এই তথ্যটি মেমোরিতে রাখছি না। পাসওয়ার্ড, OTP, PIN, কার্ড/ব্যাংক তথ্য বা গোপন কোড কখনো সেভ করবেন না।"
+                } else {
+                    AlertDialog.Builder(this)
+                        .setTitle("মেমোরিতে সংরক্ষণ করবেন?")
+                        .setMessage("এই তথ্যটি Alex-এর private local storage-এ থাকবে। এটি encrypted vault নয়। সংরক্ষণ করবেন?\n\n$value")
+                        .setPositiveButton("সংরক্ষণ") { _, _ ->
+                            prefs.edit().putString("note", value).apply()
+                            output.text = "Alex: তথ্যটি লোকাল মেমোরিতে সংরক্ষিত হয়েছে।"
+                        }
+                        .setNegativeButton("বাতিল", null)
+                        .show()
+                    "সংরক্ষণের আগে নিশ্চিতকরণ দেখানো হয়েছে।"
+                }
             }
             "what do you remember" in lower || "মনে আছে" in phrase || "কি মনে রেখেছ" in phrase -> {
                 "Alex-এর মেমোরি: " + (prefs.getString("note", null) ?: "এখনো কিছু সেভ করা হয়নি।")
