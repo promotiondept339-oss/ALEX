@@ -170,7 +170,11 @@ class MainActivity : FragmentActivity(), TextToSpeech.OnInitListener {
                 .setMessage("Learn to protect your own phone and accounts:\n\n• Permission and privacy checks\n• Phishing and scam awareness\n• Password and passkey safety\n• Wi-Fi and router security basics\n• Safe practice in legal training labs\n\nAlex will not break into accounts, bypass access controls, steal credentials, or attack devices.")
                 .setPositiveButton("Got it", null).show()
         }
-        item("🎸   Guitar Coach & Tone Lab") {
+        item("🎼   Guitar Pro Studio") {
+            popup.dismiss()
+            startActivity(Intent(this, AlexGuitarStudioActivity::class.java))
+        }
+        item("🎸   Guitar Coach") {
             popup.dismiss()
             startActivity(Intent(this, GuitarCoachActivity::class.java))
         }
