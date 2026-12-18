@@ -6,7 +6,7 @@ import alphaTab.core.ecmaScript.Uint8Array
 import alphaTab.importer.ScoreLoader
 import alphaTab.model.Score
 import alphaTab.synth.PlayerState
-import android.app.Activity
+import androidx.activity.ComponentActivity
 import android.content.Intent
 import android.graphics.Color
 import android.net.Uri
@@ -22,7 +22,7 @@ import java.io.ByteArrayOutputStream
 import kotlin.contracts.ExperimentalContracts
 
 @OptIn(ExperimentalContracts::class, ExperimentalUnsignedTypes::class)
-class AlexGuitarStudioActivity : Activity() {
+class AlexGuitarStudioActivity : ComponentActivity() {
     private lateinit var scoreView: AlphaTabView
     private lateinit var status: TextView
     private lateinit var playButton: Button
@@ -135,8 +135,4 @@ class AlexGuitarStudioActivity : Activity() {
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
-    override fun onDestroy() {
-        try { scoreView.api.stop() } catch (_: Exception) {}
-        super.onDestroy()
-    }
 }
