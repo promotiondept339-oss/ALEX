@@ -40,5 +40,6 @@ android {
 
 dependencies {
     implementation("androidx.biometric:biometric:1.1.0")
+    implementation("androidx.activity:activity:1.10.1")
     implementation("net.alphatab:alphaTab:1.6.1")
 }
