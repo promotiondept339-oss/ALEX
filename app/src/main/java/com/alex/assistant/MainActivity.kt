@@ -47,59 +47,32 @@ class MainActivity : FragmentActivity(), TextToSpeech.OnInitListener {
         super.onCreate(savedInstanceState)
         migrateOldMemory()
         tts = TextToSpeech(this, this)
-        root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(24, 28, 24, 24)
-            setBackgroundColor(0xFFF5F7FB.toInt())
+        val home = AlexHomeView(this) { action ->
+            when (action) {
+                "speak" -> requestSpeechConsent()
+                "stop" -> emergencyStop()
+                "phone" -> showInstalledApps()
+                "memory" -> showMemory()
+                "privacy" -> showPrivacyDashboard()
+                "research", "guitar", "amp", "stems", "settings" -> {
+                    val detail = when (action) {
+                        "research" -> "Browser & Research"
+                        "guitar" -> "Guitar Studio"
+                        "amp" -> "Tube Amp"
+                        "stems" -> "Stem Studio"
+                        else -> "Alex Settings"
+                    }
+                    AlertDialog.Builder(this)
+                        .setTitle(detail)
+                        .setMessage("এই module-এর interface পরবর্তী development stage-এ যুক্ত হবে। বর্তমান build-এ এটি এখনো চালু নয়।")
+                        .setPositiveButton("ঠিক আছে", null)
+                        .show()
+                }
+            }
         }
-        root.addView(TextView(this).apply {
-            text = "ALEX"
-            textSize = 32f
-            setTextColor(0xFF172554.toInt())
-            gravity = Gravity.CENTER
-        })
-        status = TextView(this).apply {
-            text = "আপনার সহকারী প্রস্তুত"
-            textSize = 16f
-            gravity = Gravity.CENTER
-            setPadding(0, 12, 0, 18)
-        }
-        output = TextView(this).apply {
-            text = "হ্যালো! আমি Alex. কথা বলতে মাইক্রোফোনে চাপ দিন।"
-            textSize = 17f
-            setTextColor(0xFF172033.toInt())
-            setPadding(16, 20, 16, 20)
-            setBackgroundColor(0xFFFFFFFF.toInt())
-        }
-        root.addView(status)
-        root.addView(output, LinearLayout.LayoutParams(-1, 0, 1f))
-        root.addView(Button(this).apply {
-            text = "🎙 কথা বলুন / Speak"
-            setOnClickListener { requestSpeechConsent() }
-        })
-        root.addView(Button(this).apply {
-            text = "⛔ জরুরি বন্ধ / Emergency Stop"
-            setOnClickListener { emergencyStop() }
-        })
-        root.addView(Button(this).apply {
-            text = "📱 ফোনের অ্যাপ দেখুন"
-            setOnClickListener { showInstalledApps() }
-        })
-        root.addView(Button(this).apply {
-            text = "🧠 Alex-এর মেমোরি"
-            setOnClickListener { showMemory() }
-        })
-        root.addView(Button(this).apply {
-            text = "🛡 Privacy Dashboard"
-            setOnClickListener { showPrivacyDashboard() }
-        })
-        root.addView(TextView(this).apply {
-            text = "Version 0.2 • Biometric lock • Encrypted local memory • Tap-to-talk\nHey Alex, online AI ও Hope Studio integration এখনো পরবর্তী ধাপ।"
-            textSize = 12f
-            setPadding(4, 16, 4, 0)
-            setTextColor(0xFF596579.toInt())
-        })
-        setContentView(ScrollView(this).apply { addView(root) })
+        status = home.statusView
+        output = home.outputView
+        setContentView(home)
     }
 
     private fun authenticate(reason: String, onSuccess: () -> Unit) {
