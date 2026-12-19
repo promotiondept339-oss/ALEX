@@ -25,7 +25,10 @@ class AlexHomeView(
 ) : FrameLayout(context) {
     private val panel: LinearLayout
     private val menu: LinearLayout
-    lateinit var statusView: TextView\n        private set\n    lateinit var outputView: TextView\n        private set
+    lateinit var statusView: TextView
+        private set
+    lateinit var outputView: TextView
+        private set
     private var menuOpen = false
 
     init {
@@ -82,7 +85,24 @@ class AlexHomeView(
             setPadding(0, dp(5), 0, dp(18))
         })
 
-        statusView = TextView(context).apply {\n            text = "● ONLINE  ·  TAP TO BEGIN"\n            textSize = 10f\n            gravity = Gravity.CENTER\n            setTextColor(0xFF72CFFF.toInt())\n            setPadding(0, 0, 0, dp(10))\n        }\n        content.addView(statusView)\n        outputView = TextView(context).apply {\n            text = "হ্যালো! আমি Alex. আপনার নির্দেশের অপেক্ষায় আছি।"\n            textSize = 14f\n            setTextColor(0xFFD7E6F8.toInt())\n            setPadding(dp(14), dp(14), dp(14), dp(14))\n            background = rounded(0xFF101C2D.toInt(), 14)\n        }\n        content.addView(outputView, LinearLayout.LayoutParams(-1, dp(78)))\n\n        val speak = makeButton("🎙   TAP TO SPEAK  /  কথা বলুন", false)
+        statusView = TextView(context).apply {
+            text = "● ONLINE  ·  TAP TO BEGIN"
+            textSize = 10f
+            gravity = Gravity.CENTER
+            setTextColor(0xFF72CFFF.toInt())
+            setPadding(0, 0, 0, dp(10))
+        }
+        content.addView(statusView)
+        outputView = TextView(context).apply {
+            text = "হ্যালো! আমি Alex. আপনার নির্দেশের অপেক্ষায় আছি।"
+            textSize = 14f
+            setTextColor(0xFFD7E6F8.toInt())
+            setPadding(dp(14), dp(14), dp(14), dp(14))
+            background = rounded(0xFF101C2D.toInt(), 14)
+        }
+        content.addView(outputView, LinearLayout.LayoutParams(-1, dp(78)))
+
+        val speak = makeButton("🎙   TAP TO SPEAK  /  কথা বলুন", false)
         speak.setOnClickListener { onAction("speak") }
         content.addView(speak, LinearLayout.LayoutParams(-1, dp(54)))
         val stop = makeButton("■   EMERGENCY STOP", true)
@@ -124,7 +144,8 @@ class AlexHomeView(
         }
 
         content.addView(TextView(context).apply {
-            text = "ALEX  •  PRIVATE BY DESIGN\nVoice starts only when you tap. External actions require your approval."
+            text = "ALEX  •  PRIVATE BY DESIGN
+Voice starts only when you tap. External actions require your approval."
             textSize = 10f
             gravity = Gravity.CENTER
             setTextColor(0xFF647A98.toInt())
