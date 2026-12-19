@@ -25,6 +25,7 @@ class AlexHomeView(
 ) : FrameLayout(context) {
     private val panel: LinearLayout
     private val menu: LinearLayout
+    lateinit var statusView: TextView\n        private set\n    lateinit var outputView: TextView\n        private set
     private var menuOpen = false
 
     init {
@@ -81,7 +82,7 @@ class AlexHomeView(
             setPadding(0, dp(5), 0, dp(18))
         })
 
-        val speak = makeButton("🎙   TAP TO SPEAK  /  কথা বলুন", false)
+        statusView = TextView(context).apply {\n            text = "● ONLINE  ·  TAP TO BEGIN"\n            textSize = 10f\n            gravity = Gravity.CENTER\n            setTextColor(0xFF72CFFF.toInt())\n            setPadding(0, 0, 0, dp(10))\n        }\n        content.addView(statusView)\n        outputView = TextView(context).apply {\n            text = "হ্যালো! আমি Alex. আপনার নির্দেশের অপেক্ষায় আছি।"\n            textSize = 14f\n            setTextColor(0xFFD7E6F8.toInt())\n            setPadding(dp(14), dp(14), dp(14), dp(14))\n            background = rounded(0xFF101C2D.toInt(), 14)\n        }\n        content.addView(outputView, LinearLayout.LayoutParams(-1, dp(78)))\n\n        val speak = makeButton("🎙   TAP TO SPEAK  /  কথা বলুন", false)
         speak.setOnClickListener { onAction("speak") }
         content.addView(speak, LinearLayout.LayoutParams(-1, dp(54)))
         val stop = makeButton("■   EMERGENCY STOP", true)
