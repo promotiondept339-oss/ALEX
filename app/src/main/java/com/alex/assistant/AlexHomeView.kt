@@ -144,8 +144,7 @@ class AlexHomeView(
         }
 
         content.addView(TextView(context).apply {
-            text = "ALEX  •  PRIVATE BY DESIGN
-Voice starts only when you tap. External actions require your approval."
+            text = "ALEX  •  PRIVATE BY DESIGN\\nVoice starts only when you tap. External actions require your approval."
             textSize = 10f
             gravity = Gravity.CENTER
             setTextColor(0xFF647A98.toInt())
