@@ -50,12 +50,13 @@ class MainActivity : FragmentActivity(), TextToSpeech.OnInitListener {
         val home = AlexHomeView(this) { action ->
             when (action) {
                 "music" -> startActivity(Intent(this, MusicPlayerActivity::class.java))
+                "amp" -> openAmped()
                 "speak" -> requestSpeechConsent()
                 "stop" -> emergencyStop()
                 "phone" -> showInstalledApps()
                 "memory" -> showMemory()
                 "privacy" -> showPrivacyDashboard()
-                "research", "guitar", "amp", "stems", "settings" -> {
+                "research", "guitar", "stems", "settings" -> {
                     val detail = when (action) {
                         "research" -> "Browser & Research"
                         "guitar" -> "Guitar Studio"
@@ -74,6 +75,22 @@ class MainActivity : FragmentActivity(), TextToSpeech.OnInitListener {
         status = home.statusView
         output = home.outputView
         setContentView(home)
+    }
+
+    private fun openAmped() {
+        val launch = packageManager.getLaunchIntentForPackage("com.amped.guitar")
+        if (launch != null) {
+            startActivity(launch)
+        } else {
+            AlertDialog.Builder(this)
+                .setTitle("AMPED • Tube Amp Studio")
+                .setMessage("AMPED is a separate guitar tone app. Install it first, then return here to open it from Alex. Its current version uses phone audio effects and Web Audio tone shaping; it does not yet write Cube Baby presets over MIDI/SysEx.")
+                .setPositiveButton("Open AMPED download page") { _, _ ->
+                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/promotiondept339-oss/Amped/releases")))
+                }
+                .setNegativeButton("Close", null)
+                .show()
+        }
     }
 
     private fun authenticate(reason: String, onSuccess: () -> Unit) {
