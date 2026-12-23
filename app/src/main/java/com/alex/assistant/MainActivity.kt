@@ -49,6 +49,7 @@ class MainActivity : FragmentActivity(), TextToSpeech.OnInitListener {
         tts = TextToSpeech(this, this)
         val home = AlexHomeView(this) { action ->
             when (action) {
+                "music" -> startActivity(Intent(this, MusicPlayerActivity::class.java))
                 "speak" -> requestSpeechConsent()
                 "stop" -> emergencyStop()
                 "phone" -> showInstalledApps()
