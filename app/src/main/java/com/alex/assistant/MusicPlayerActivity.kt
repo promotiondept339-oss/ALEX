@@ -312,6 +312,9 @@ class MusicPlayerActivity : Activity() {
         }
         names.addAll(prefs.getString("names", "").orEmpty().lines().filter { it.isNotBlank() })
         while (names.size < tracks.size) names.add("Audio track ${names.size + 1}")
+        // Refresh previously saved entries too, replacing old opaque URI labels with real names.
+        for (i in tracks.indices) names[i] = readSongName(tracks[i])
+        savePlaylist()
     }
 
     private fun releasePlayer() {
