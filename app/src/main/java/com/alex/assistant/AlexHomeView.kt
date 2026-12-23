@@ -114,6 +114,7 @@ class AlexHomeView(
         content.addView(sectionTitle("ALEX MODULES"))
         val modules = listOf(
             listOf("🌐", "Browser & Research", "research"),
+            listOf("🎧", "Music Player", "music"),
             listOf("🎸", "Guitar Studio", "guitar"),
             listOf("🎚", "Tube Amp", "amp"),
             listOf("🎧", "Stem Studio", "stems"),
@@ -173,7 +174,7 @@ class AlexHomeView(
         })
         listOf(
             "Home" to "home", "Browser & Research" to "research",
-            "Guitar Studio" to "guitar", "Tube Amp" to "amp",
+            "Music Player" to "music", "Guitar Studio" to "guitar", "Tube Amp" to "amp",
             "Stem Studio" to "stems", "Phone Assistant" to "phone",
             "Memory" to "memory", "Privacy" to "privacy",
             "Settings" to "settings", "Close menu" to "close"
