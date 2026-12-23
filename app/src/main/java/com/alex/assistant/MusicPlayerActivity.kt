@@ -9,6 +9,7 @@ import android.media.audiofx.BassBoost
 import android.media.audiofx.Equalizer
 import android.media.audiofx.Virtualizer
 import android.net.Uri
+import android.provider.OpenableColumns
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -154,7 +155,7 @@ class MusicPlayerActivity : Activity() {
                 contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 if (!tracks.contains(uri)) {
                     tracks.add(uri)
-                    names.add(uri.lastPathSegment?.substringAfterLast('/')?.substringAfterLast(':') ?: "Audio track")
+                    names.add(readSongName(uri))
                 }
             } catch (_: Exception) {
                 if (!tracks.contains(uri)) { tracks.add(uri); names.add("Audio track ${tracks.size}") }
@@ -163,6 +164,28 @@ class MusicPlayerActivity : Activity() {
         savePlaylist()
         renderPlaylist()
         if (index < 0 && tracks.isNotEmpty()) { index = 0; title.text = names[0] }
+    }
+
+    private fun readSongName(uri: Uri): String {
+        // Use the provider's real display filename instead of opaque document IDs.
+        try {
+            contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+                val column = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                if (column >= 0 && cursor.moveToFirst()) {
+                    val displayName = cursor.getString(column)?.trim()
+                    if (!displayName.isNullOrEmpty()) return displayName
+                }
+            }
+        } catch (_: Exception) {}
+        // Metadata title is a useful fallback for audio providers without a display name.
+        try {
+            val retriever = android.media.MediaMetadataRetriever()
+            retriever.setDataSource(this, uri)
+            val metadataTitle = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_TITLE)
+            retriever.release()
+            if (!metadataTitle.isNullOrBlank()) return metadataTitle
+        } catch (_: Exception) {}
+        return "Audio track ${tracks.size + 1}"
     }
 
     private fun playAt(which: Int) {
