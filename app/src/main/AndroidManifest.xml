@@ -18,6 +18,9 @@
             android:name=".DashboardActivity"
             android:exported="true" />
         <activity
+            android:name=".MusicPlayerActivity"
+            android:exported="false" />
+        <activity
             android:name=".MainActivity"
             android:exported="true" />
     </application>
