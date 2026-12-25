@@ -411,9 +411,29 @@ class MainActivity : FragmentActivity(), TextToSpeech.OnInitListener {
                 showInstalledApps()
                 "আপনার ফোনে পাওয়া যায় এমন অ্যাপের তালিকা দেখাচ্ছি।"
             }
-            "hello" in lower || "হ্যালো" in phrase -> "হ্যালো! আমি Alex. কীভাবে সাহায্য করতে পারি?"
-            "who are you" in lower || "তুমি কে" in phrase -> "আমি Alex, আপনার ফোনের personal assistant-এর প্রাথমিক সংস্করণ।"
-            else -> "আপনি বলেছেন: $phrase\nআমি এখন basic mode-এ আছি। আরও কাজের জন্য পরবর্তী সংস্করণে secure AI service যুক্ত করতে হবে।"
+            "hello" in lower || "হ্যালো" in phrase ->
+                if (lower.contains("hello")) "Hello! I'm Alex. How can I help you?"
+                else "হ্যালো! আমি Alex. কীভাবে সাহায্য করতে পারি?"
+            "who are you" in lower || "তুমি কে" in phrase ->
+                if (lower.contains("who are you")) "I'm Alex, your phone assistant. I can handle the commands available in this version."
+                else "আমি Alex, আপনার ফোনের assistant. এই সংস্করণে থাকা command-গুলো চালাতে পারি।"
+            "time" in lower || "সময়" in phrase || "কটা বাজে" in phrase -> {
+                val now = java.text.SimpleDateFormat("h:mm a", Locale.getDefault()).format(java.util.Date())
+                if (lower.contains("time")) "The current time is $now." else "এখন সময় $now।"
+            }
+            "open music" in lower || "গান চালাও" in phrase || "মিউজিক খোলো" in phrase -> {
+                startActivity(Intent(this, MusicPlayerActivity::class.java))
+                if (lower.contains("open music")) "Opening the music player." else "মিউজিক প্লেয়ার খুলছি।"
+            }
+            "open amped" in lower || "অ্যাম্প খোলো" in phrase || "টিউব অ্যাম্প খোলো" in phrase -> {
+                openAmped()
+                if (lower.contains("open amped")) "Opening AMPED." else "AMPED খুলছি।"
+            }
+            else -> if (phrase.any { it in '\u0980'..'\u09FF' }) {
+                "আপনি বলেছেন: $phrase। এই সংস্করণে এখনো online AI সংযুক্ত নেই, তাই সাধারণ প্রশ্নের উত্তর দিতে পারছি না।"
+            } else {
+                "I heard: $phrase. This build does not have an online AI service connected yet, so I cannot answer general questions."
+            }
         }
         output.text = "আপনি: $phrase\n\nAlex: $reply"
         status.text = "প্রস্তুত"
