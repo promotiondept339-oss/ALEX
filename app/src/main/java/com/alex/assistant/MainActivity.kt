@@ -429,10 +429,10 @@ class MainActivity : FragmentActivity(), TextToSpeech.OnInitListener {
                 openAmped()
                 if (lower.contains("open amped")) "Opening AMPED." else "AMPED খুলছি।"
             }
-            else -> if (phrase.any { it in '\u0980'..'\u09FF' }) {
-                "আপনি বলেছেন: $phrase। এই সংস্করণে এখনো online AI সংযুক্ত নেই, তাই সাধারণ প্রশ্নের উত্তর দিতে পারছি না।"
+            else -> AlexLocalBrain.handle(this, phrase) ?: if (phrase.any { it in '\u0980'..'\u09FF' }) {
+                "আপনি বলেছেন: $phrase। এই Android build-এ এখনো generative AI model সংযুক্ত নেই, তবে supported phone commands চালাতে পারি।"
             } else {
-                "I heard: $phrase. This build does not have an online AI service connected yet, so I cannot answer general questions."
+                "I heard: $phrase. A generative AI model is not connected yet, but I can run the supported phone commands."
             }
         }
         output.text = "আপনি: $phrase\n\nAlex: $reply"
