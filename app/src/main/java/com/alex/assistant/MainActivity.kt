@@ -39,6 +39,9 @@ class MainActivity : FragmentActivity(), TextToSpeech.OnInitListener {
     private var tts: TextToSpeech? = null
     private var speechRecognizer: SpeechRecognizer? = null
     private var speechActive = false
+    private var speechLanguage = "bn-BD"
+    private var ttsReady = false
+    private var pendingReply: String? = null
     private val prefs by lazy { getSharedPreferences("alex_secure_memory", MODE_PRIVATE) }
     private val keyAlias = "alex_memory_aes_gcm_v1"
     private val requestAudioPermission = 4102
@@ -143,7 +146,7 @@ class MainActivity : FragmentActivity(), TextToSpeech.OnInitListener {
                 if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) ==
                     PackageManager.PERMISSION_GRANTED
                 ) {
-                    startListening()
+                    chooseSpeechLanguageAndListen()
                 } else {
                     requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), requestAudioPermission)
                 }
@@ -160,12 +163,24 @@ class MainActivity : FragmentActivity(), TextToSpeech.OnInitListener {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == requestAudioPermission) {
             if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
-                startListening()
+                chooseSpeechLanguageAndListen()
             } else {
                 status.text = "Microphone permission দেওয়া হয়নি"
                 Toast.makeText(this, "Voice input-এর জন্য microphone permission প্রয়োজন", Toast.LENGTH_LONG).show()
             }
         }
+    }
+
+    private fun chooseSpeechLanguageAndListen() {
+        AlertDialog.Builder(this)
+            .setTitle("Voice language / ভাষা")
+            .setSingleChoiceItems(arrayOf("বাংলা (Bangla)", "English"), if (speechLanguage == "bn-BD") 0 else 1) { dialog, which ->
+                speechLanguage = if (which == 0) "bn-BD" else "en-US"
+                dialog.dismiss()
+                startListening()
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
     }
 
     private fun startListening() {
@@ -187,7 +202,18 @@ class MainActivity : FragmentActivity(), TextToSpeech.OnInitListener {
                     override fun onEndOfSpeech() { status.text = "কথা বুঝে নিচ্ছি…" }
                     override fun onError(error: Int) {
                         speechActive = false
-                        status.text = "Voice input বন্ধ হয়েছে (code $error)"
+                        val reason = when (error) {
+                            SpeechRecognizer.ERROR_AUDIO -> "মাইক্রোফোন অডিও সমস্যা"
+                            SpeechRecognizer.ERROR_CLIENT -> "Voice service বন্ধ হয়েছে"
+                            SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "Microphone permission নেই"
+                            SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> "ইন্টারনেট বা speech service সংযোগ সমস্যা"
+                            SpeechRecognizer.ERROR_NO_MATCH -> "কথা বোঝা যায়নি"
+                            SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> "Voice service ব্যস্ত, আবার চেষ্টা করুন"
+                            SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "কোনো কথা শোনা যায়নি"
+                            else -> "Voice input সমস্যা (code $error)"
+                        }
+                        status.text = reason
+                        output.text = reason
                         releaseSpeechRecognizer()
                     }
                     override fun onResults(results: Bundle?) {
@@ -204,8 +230,8 @@ class MainActivity : FragmentActivity(), TextToSpeech.OnInitListener {
             }
             val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE, "bn-BD")
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "bn-BD")
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE, speechLanguage)
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, speechLanguage)
                 putExtra(RecognizerIntent.EXTRA_PROMPT, "বলুন / Speak")
                 putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
             }
@@ -391,9 +417,7 @@ class MainActivity : FragmentActivity(), TextToSpeech.OnInitListener {
         }
         output.text = "আপনি: $phrase\n\nAlex: $reply"
         status.text = "প্রস্তুত"
-        if (!reply.contains("যাচাই") && !reply.contains("biometric")) {
-            tts?.speak(reply, TextToSpeech.QUEUE_FLUSH, null, "alex-reply")
-        }
+        if (!reply.contains("যাচাই") && !reply.contains("biometric")) speakReply(reply, phrase)
     }
 
     @Suppress("DEPRECATION")
@@ -438,12 +462,38 @@ class MainActivity : FragmentActivity(), TextToSpeech.OnInitListener {
         }
     }
 
+    private fun speakReply(reply: String, sourcePhrase: String) {
+        if (!ttsReady) {
+            pendingReply = reply
+            return
+        }
+        val isBangla = sourcePhrase.any { it in '\u0980'..'\u09FF' }
+        val preferred = if (isBangla) Locale("bn", "BD") else Locale.US
+        var languageResult = tts?.setLanguage(preferred) ?: TextToSpeech.LANG_NOT_SUPPORTED
+        if (languageResult == TextToSpeech.LANG_MISSING_DATA || languageResult == TextToSpeech.LANG_NOT_SUPPORTED) {
+            languageResult = if (isBangla) tts?.setLanguage(Locale("bn")) ?: TextToSpeech.LANG_NOT_SUPPORTED
+                else TextToSpeech.LANG_NOT_SUPPORTED
+        }
+        if (languageResult == TextToSpeech.LANG_MISSING_DATA || languageResult == TextToSpeech.LANG_NOT_SUPPORTED) {
+            tts?.setLanguage(Locale.US)
+        }
+        tts?.speak(reply, TextToSpeech.QUEUE_FLUSH, null, "alex-reply")
+    }
+
     override fun onInit(statusCode: Int) {
         if (statusCode == TextToSpeech.SUCCESS) {
-            val result = tts?.setLanguage(Locale("bn", "BD"))
-            if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) {
-                tts?.language = Locale.US
+            ttsReady = true
+            val initial = tts?.setLanguage(Locale("bn", "BD")) ?: TextToSpeech.LANG_NOT_SUPPORTED
+            if (initial == TextToSpeech.LANG_MISSING_DATA || initial == TextToSpeech.LANG_NOT_SUPPORTED) {
+                tts?.setLanguage(Locale.US)
             }
+            pendingReply?.let {
+                pendingReply = null
+                speakReply(it, it)
+            }
+        } else {
+            ttsReady = false
+            status.text = "Voice output service চালু হয়নি"
         }
     }
 
