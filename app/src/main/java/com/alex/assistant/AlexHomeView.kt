@@ -112,6 +112,9 @@ class AlexHomeView(
             setTextColor(0xFF72CFFF.toInt())
             setPadding(dp(8), dp(8), dp(8), dp(8))
         }, LinearLayout.LayoutParams(-1, dp(36)))
+        val voiceTest = makeButton("🔊   TEST ALEX VOICE", true)
+        voiceTest.setOnClickListener { onAction("testvoice") }
+        content.addView(voiceTest, LinearLayout.LayoutParams(-1, dp(44)))
         val stop = makeButton("■   EMERGENCY STOP", true)
         stop.setOnClickListener { onAction("stop") }
         val stopParams = LinearLayout.LayoutParams(-1, dp(46))
