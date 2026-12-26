@@ -39,7 +39,7 @@ class AlexBrowserActivity : FragmentActivity() {
         root.addView(title)
         address = EditText(this).apply {
             hint = "Enter website or search"
-            singleLine = true
+            isSingleLine = true
             setTextColor(0xFFFFFFFF.toInt())
             setHintTextColor(0xFF91A9C5.toInt())
             setBackgroundColor(0xFF142943.toInt())
