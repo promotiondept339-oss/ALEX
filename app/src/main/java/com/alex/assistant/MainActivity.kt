@@ -7,11 +7,14 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import android.view.Gravity
 import android.widget.Button
 import android.widget.LinearLayout
@@ -39,6 +42,12 @@ class MainActivity : FragmentActivity(), TextToSpeech.OnInitListener {
     private var tts: TextToSpeech? = null
     private var speechRecognizer: SpeechRecognizer? = null
     private var speechActive = false
+    private var speechLanguage = "bn-BD"
+    private var ttsReady = false
+    private var pendingReply: String? = null
+    private val voiceHandler = Handler(Looper.getMainLooper())
+    private var voiceEnabled = false
+    private var manuallyStopped = false
     private val prefs by lazy { getSharedPreferences("alex_secure_memory", MODE_PRIVATE) }
     private val keyAlias = "alex_memory_aes_gcm_v1"
     private val requestAudioPermission = 4102
@@ -51,7 +60,6 @@ class MainActivity : FragmentActivity(), TextToSpeech.OnInitListener {
             when (action) {
                 "music" -> startActivity(Intent(this, MusicPlayerActivity::class.java))
                 "amp" -> openAmped()
-                "speak" -> requestSpeechConsent()
                 "stop" -> emergencyStop()
                 "phone" -> showInstalledApps()
                 "memory" -> showMemory()
@@ -135,35 +143,26 @@ class MainActivity : FragmentActivity(), TextToSpeech.OnInitListener {
         prompt.authenticate(promptInfo)
     }
 
-    private fun requestSpeechConsent() {
-        AlertDialog.Builder(this)
-            .setTitle("মাইক্রোফোন ও ভয়েস গোপনীয়তা")
-            .setMessage("আপনি Speak চাপলে Alex শুধু এই সেশনের জন্য microphone permission চাইবে। Android speech recognition provider আপনার অডিও প্রক্রিয়া করতে পারে। Alex background-এ শুনবে না; অন্য app-এ গেলে বা Emergency Stop চাপলে listening বন্ধ হবে। পাসওয়ার্ড, OTP, PIN বা ব্যাংক তথ্য বলবেন না।")
-            .setPositiveButton("সম্মতি দিয়ে চালু করুন") { _, _ ->
-                if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) ==
-                    PackageManager.PERMISSION_GRANTED
-                ) {
-                    startListening()
-                } else {
-                    requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), requestAudioPermission)
-                }
-            }
-            .setNegativeButton("বাতিল", null)
-            .show()
+    private fun ensureMicrophonePermission() {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+            voiceEnabled = true
+            startListening()
+        } else {
+            status.text = "প্রথমবার Microphone Permission প্রয়োজন"
+            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), requestAudioPermission)
+        }
     }
 
-    override fun onRequestPermissionsResult(
-        requestCode: Int,
-        permissions: Array<out String>,
-        grantResults: IntArray
-    ) {
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == requestAudioPermission) {
             if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
+                voiceEnabled = true
+                status.text = "Microphone অনুমতি পাওয়া গেছে"
                 startListening()
             } else {
-                status.text = "Microphone permission দেওয়া হয়নি"
-                Toast.makeText(this, "Voice input-এর জন্য microphone permission প্রয়োজন", Toast.LENGTH_LONG).show()
+                status.text = "Microphone permission বন্ধ — Phone Settings থেকে Allow করুন"
+                output.text = "Alex চালু করতে Microphone permission প্রয়োজন।"
             }
         }
     }
@@ -187,16 +186,33 @@ class MainActivity : FragmentActivity(), TextToSpeech.OnInitListener {
                     override fun onEndOfSpeech() { status.text = "কথা বুঝে নিচ্ছি…" }
                     override fun onError(error: Int) {
                         speechActive = false
-                        status.text = "Voice input বন্ধ হয়েছে (code $error)"
+                        val reason = when (error) {
+                            SpeechRecognizer.ERROR_AUDIO -> "মাইক্রোফোন অডিও সমস্যা"
+                            SpeechRecognizer.ERROR_CLIENT -> "Voice service বন্ধ হয়েছে"
+                            SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "Microphone permission নেই"
+                            SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> "ইন্টারনেট বা speech service সংযোগ সমস্যা"
+                            SpeechRecognizer.ERROR_NO_MATCH -> "কথা বোঝা যায়নি"
+                            SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> "Voice service ব্যস্ত, আবার চেষ্টা করুন"
+                            SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "কোনো কথা শোনা যায়নি"
+                            else -> "Voice input সমস্যা (code $error)"
+                        }
+                        status.text = reason
+                        output.text = reason
                         releaseSpeechRecognizer()
+                        if (error != SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS)
+                            scheduleListening(if (error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY) 1800L else 1100L)
                     }
                     override fun onResults(results: Bundle?) {
                         speechActive = false
                         val phrase = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
                             ?.firstOrNull().orEmpty()
                         releaseSpeechRecognizer()
-                        if (phrase.isNotBlank()) handlePhrase(phrase)
-                        else status.text = "কথা বোঝা যায়নি, আবার চেষ্টা করুন"
+                        if (phrase.isNotBlank()) {
+                            handlePhrase(phrase)
+                        } else {
+                            status.text = "কথা বোঝা যায়নি — আবার শুনছি"
+                            scheduleListening(700L)
+                        }
                     }
                     override fun onPartialResults(partialResults: Bundle?) { }
                     override fun onEvent(eventType: Int, params: Bundle?) { }
@@ -204,19 +220,29 @@ class MainActivity : FragmentActivity(), TextToSpeech.OnInitListener {
             }
             val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE, "bn-BD")
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "bn-BD")
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE, speechLanguage)
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, speechLanguage)
                 putExtra(RecognizerIntent.EXTRA_PROMPT, "বলুন / Speak")
                 putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
             }
             speechActive = true
-            status.text = "শুনছি…"
+            status.text = "● শুনছি — কথা বলুন"
             speechRecognizer?.startListening(intent)
         } catch (_: Exception) {
             speechActive = false
             releaseSpeechRecognizer()
             status.text = "Speech service চালু করা যায়নি"
         }
+    }
+
+    private fun scheduleListening(delayMs: Long = 700L) {
+        voiceHandler.removeCallbacksAndMessages(null)
+        if (!voiceEnabled || manuallyStopped ||
+            ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED
+        ) return
+        voiceHandler.postDelayed({
+            if (voiceEnabled && !manuallyStopped && !isFinishing) startListening()
+        }, delayMs)
     }
 
     private fun releaseSpeechRecognizer() {
@@ -229,6 +255,9 @@ class MainActivity : FragmentActivity(), TextToSpeech.OnInitListener {
     }
 
     private fun emergencyStop() {
+        manuallyStopped = true
+        voiceEnabled = false
+        voiceHandler.removeCallbacksAndMessages(null)
         try {
             speechRecognizer?.cancel()
         } catch (_: Exception) {
@@ -248,7 +277,7 @@ class MainActivity : FragmentActivity(), TextToSpeech.OnInitListener {
                 "App lock: Android biometric / device credential\n" +
                 "Memory: AES-GCM encryption with Android Keystore key\n" +
                 "Microphone: $mic\n" +
-                "Listening: শুধু user-started session; background listening নেই\n" +
+                "Listening: app foreground-এ automatic hands-free listening; background-এ বন্ধ\n" +
                 "Emergency Stop: speech recognition ও Alex TTS বন্ধ করে\n\n" +
                 "এই build internet, contacts, SMS, call log, notifications বা location permission নেয় না।\n\n" +
                 "Voice privacy: Android speech recognition provider অডিও প্রক্রিয়া করতে পারে।\n" +
@@ -385,15 +414,34 @@ class MainActivity : FragmentActivity(), TextToSpeech.OnInitListener {
                 showInstalledApps()
                 "আপনার ফোনে পাওয়া যায় এমন অ্যাপের তালিকা দেখাচ্ছি।"
             }
-            "hello" in lower || "হ্যালো" in phrase -> "হ্যালো! আমি Alex. কীভাবে সাহায্য করতে পারি?"
-            "who are you" in lower || "তুমি কে" in phrase -> "আমি Alex, আপনার ফোনের personal assistant-এর প্রাথমিক সংস্করণ।"
-            else -> "আপনি বলেছেন: $phrase\nআমি এখন basic mode-এ আছি। আরও কাজের জন্য পরবর্তী সংস্করণে secure AI service যুক্ত করতে হবে।"
+            "hello" in lower || "হ্যালো" in phrase ->
+                if (lower.contains("hello")) "Hello! I'm Alex. How can I help you?"
+                else "হ্যালো! আমি Alex. কীভাবে সাহায্য করতে পারি?"
+            "who are you" in lower || "তুমি কে" in phrase ->
+                if (lower.contains("who are you")) "I'm Alex, your phone assistant. I can handle the commands available in this version."
+                else "আমি Alex, আপনার ফোনের assistant. এই সংস্করণে থাকা command-গুলো চালাতে পারি।"
+            "time" in lower || "সময়" in phrase || "কটা বাজে" in phrase -> {
+                val now = java.text.SimpleDateFormat("h:mm a", Locale.getDefault()).format(java.util.Date())
+                if (lower.contains("time")) "The current time is $now." else "এখন সময় $now।"
+            }
+            "open music" in lower || "গান চালাও" in phrase || "মিউজিক খোলো" in phrase -> {
+                startActivity(Intent(this, MusicPlayerActivity::class.java))
+                if (lower.contains("open music")) "Opening the music player." else "মিউজিক প্লেয়ার খুলছি।"
+            }
+            "open amped" in lower || "অ্যাম্প খোলো" in phrase || "টিউব অ্যাম্প খোলো" in phrase -> {
+                openAmped()
+                if (lower.contains("open amped")) "Opening AMPED." else "AMPED খুলছি।"
+            }
+            else -> if (phrase.any { it in '\u0980'..'\u09FF' }) {
+                "আপনি বলেছেন: $phrase। এই সংস্করণে এখনো online AI সংযুক্ত নেই, তাই সাধারণ প্রশ্নের উত্তর দিতে পারছি না।"
+            } else {
+                "I heard: $phrase. This build does not have an online AI service connected yet, so I cannot answer general questions."
+            }
         }
         output.text = "আপনি: $phrase\n\nAlex: $reply"
-        status.text = "প্রস্তুত"
-        if (!reply.contains("যাচাই") && !reply.contains("biometric")) {
-            tts?.speak(reply, TextToSpeech.QUEUE_FLUSH, null, "alex-reply")
-        }
+        status.text = "উত্তর প্রস্তুত"
+        if (!reply.contains("যাচাই") && !reply.contains("biometric")) speakReply(reply, phrase)
+        else scheduleListening(1800L)
     }
 
     @Suppress("DEPRECATION")
@@ -438,17 +486,75 @@ class MainActivity : FragmentActivity(), TextToSpeech.OnInitListener {
         }
     }
 
+    private fun speakReply(reply: String, sourcePhrase: String) {
+        if (!ttsReady) {
+            pendingReply = reply
+            return
+        }
+        val isBangla = sourcePhrase.any { it in '\u0980'..'\u09FF' }
+        val preferred = if (isBangla) Locale("bn", "BD") else Locale.US
+        var languageResult = tts?.setLanguage(preferred) ?: TextToSpeech.LANG_NOT_SUPPORTED
+        if (languageResult == TextToSpeech.LANG_MISSING_DATA || languageResult == TextToSpeech.LANG_NOT_SUPPORTED) {
+            languageResult = if (isBangla) tts?.setLanguage(Locale("bn")) ?: TextToSpeech.LANG_NOT_SUPPORTED
+                else TextToSpeech.LANG_NOT_SUPPORTED
+        }
+        if (languageResult == TextToSpeech.LANG_MISSING_DATA || languageResult == TextToSpeech.LANG_NOT_SUPPORTED) {
+            tts?.setLanguage(Locale.US)
+        }
+        val result = tts?.speak(reply, TextToSpeech.QUEUE_FLUSH, null, "alex-reply")
+        if (result == TextToSpeech.ERROR) scheduleListening(1200L)
+    }
+
     override fun onInit(statusCode: Int) {
         if (statusCode == TextToSpeech.SUCCESS) {
-            val result = tts?.setLanguage(Locale("bn", "BD"))
-            if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) {
-                tts?.language = Locale.US
+            ttsReady = true
+            val initial = tts?.setLanguage(Locale("bn", "BD")) ?: TextToSpeech.LANG_NOT_SUPPORTED
+            if (initial == TextToSpeech.LANG_MISSING_DATA || initial == TextToSpeech.LANG_NOT_SUPPORTED) {
+                tts?.setLanguage(Locale.US)
+            }
+            tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                override fun onStart(utteranceId: String?) {
+                    runOnUiThread { status.text = "● Alex কথা বলছে" }
+                }
+                override fun onDone(utteranceId: String?) {
+                    runOnUiThread {
+                        status.text = "● আবার শুনছি"
+                        scheduleListening(450L)
+                    }
+                }
+                @Deprecated("Deprecated by Android")
+                override fun onError(utteranceId: String?) {
+                    runOnUiThread { scheduleListening(1000L) }
+                }
+            })
+            pendingReply?.let {
+                pendingReply = null
+                speakReply(it, it)
+            }
+        } else {
+            ttsReady = false
+            status.text = "Voice output service চালু হয়নি"
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (!manuallyStopped) {
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                voiceEnabled = true
+                scheduleListening(350L)
+            } else {
+                ensureMicrophonePermission()
             }
         }
     }
 
     override fun onPause() {
-        if (speechActive) emergencyStop()
+        voiceEnabled = false
+        voiceHandler.removeCallbacksAndMessages(null)
+        try { speechRecognizer?.cancel() } catch (_: Exception) { }
+        releaseSpeechRecognizer()
+        tts?.stop()
         super.onPause()
     }
 
