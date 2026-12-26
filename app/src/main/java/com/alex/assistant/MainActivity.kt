@@ -50,6 +50,7 @@ class MainActivity : FragmentActivity(), TextToSpeech.OnInitListener {
     private var manuallyStopped = false
     private var consecutiveVoiceErrors = 0
     private var usingOnDeviceRecognizer = false
+    private var preferOnDeviceRecognizer = true
     private val prefs by lazy { getSharedPreferences("alex_secure_memory", MODE_PRIVATE) }
     private val keyAlias = "alex_memory_aes_gcm_v1"
     private val requestAudioPermission = 4102
@@ -182,7 +183,7 @@ class MainActivity : FragmentActivity(), TextToSpeech.OnInitListener {
         }
         releaseSpeechRecognizer()
         try {
-            val useOnDevice = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && SpeechRecognizer.isOnDeviceRecognitionAvailable(this)
+            val useOnDevice = preferOnDeviceRecognizer && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && SpeechRecognizer.isOnDeviceRecognitionAvailable(this)
             usingOnDeviceRecognizer = useOnDevice
             speechRecognizer = (if (useOnDevice) SpeechRecognizer.createOnDeviceSpeechRecognizer(this) else SpeechRecognizer.createSpeechRecognizer(this)).also { recognizer ->
                 recognizer.setRecognitionListener(object : RecognitionListener {
@@ -212,6 +213,7 @@ class MainActivity : FragmentActivity(), TextToSpeech.OnInitListener {
                         consecutiveVoiceErrors += 1
                         if (usingOnDeviceRecognizer && (error == SpeechRecognizer.ERROR_SERVER_DISCONNECTED || error == SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED || error == SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE)) {
                             usingOnDeviceRecognizer = false
+                            preferOnDeviceRecognizer = false
                             status.text = "$reason — standard speech service-এ fallback করছি"
                         } else {
                             status.text = reason
