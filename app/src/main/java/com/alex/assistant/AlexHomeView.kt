@@ -121,6 +121,7 @@ class AlexHomeView(
             listOf("📱", "Phone Assistant", "phone"),
             listOf("🧠", "Private Memory", "memory"),
             listOf("🛡", "Privacy & Security", "privacy"),
+            listOf("🧪", "Cyber Safety Lab", "cyber"),
             listOf("⚙", "Settings", "settings")
         )
         modules.chunked(2).forEach { pair ->
@@ -176,7 +177,7 @@ class AlexHomeView(
             "Home" to "home", "Browser & Research" to "research",
             "Music Player" to "music", "Guitar Studio" to "guitar", "Tube Amp" to "amp",
             "Stem Studio" to "stems", "Phone Assistant" to "phone",
-            "Memory" to "memory", "Privacy" to "privacy",
+            "Memory" to "memory", "Privacy" to "privacy", "Cyber Safety Lab" to "cyber",
             "Settings" to "settings", "Close menu" to "close"
         ).forEach { entry ->
             val b = makeButton(entry.first, true)
