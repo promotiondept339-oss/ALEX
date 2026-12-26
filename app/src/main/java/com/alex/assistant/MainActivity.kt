@@ -199,9 +199,8 @@ class MainActivity : FragmentActivity(), TextToSpeech.OnInitListener {
                         status.text = reason
                         output.text = reason
                         releaseSpeechRecognizer()
-                        if (error != SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS &&
-                            error != SpeechRecognizer.ERROR_CLIENT
-                        ) scheduleListening(if (error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY) 1800L else 900L)
+                        if (error != SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS)
+                            scheduleListening(if (error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY) 1800L else 1100L)
                     }
                     override fun onResults(results: Bundle?) {
                         speechActive = false
