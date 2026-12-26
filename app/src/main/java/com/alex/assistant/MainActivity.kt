@@ -64,6 +64,7 @@ class MainActivity : FragmentActivity(), TextToSpeech.OnInitListener {
                 "music" -> startActivity(Intent(this, MusicPlayerActivity::class.java))
                 "amp" -> openAmped()
                 "stop" -> emergencyStop()
+                "testvoice" -> testVoiceOutput()
                 "speak" -> {
                     manuallyStopped = false
                     voiceEnabled = true
@@ -518,6 +519,29 @@ class MainActivity : FragmentActivity(), TextToSpeech.OnInitListener {
         }
     }
 
+    private fun testVoiceOutput() {
+        if (!ttsReady || tts == null) {
+            status.text = "Voice output service এখনো প্রস্তুত নয়"
+            output.text = "Android Text-to-Speech engine চালু হয়নি। ফোনের Text-to-Speech settings পরীক্ষা করুন।"
+            return
+        }
+        val result = tts?.setLanguage(Locale("bn", "BD")) ?: TextToSpeech.LANG_NOT_SUPPORTED
+        val banglaReady = result != TextToSpeech.LANG_MISSING_DATA && result != TextToSpeech.LANG_NOT_SUPPORTED
+        val message = if (banglaReady) {
+            "হ্যালো, আমি অ্যালেক্স। এখন থেকে আপনার কথা শুনতে এবং উত্তর দিতে প্রস্তুত।"
+        } else {
+            tts?.setLanguage(Locale.US)
+            "Hello, I am Alex. Voice output is working, but Bengali voice data is not installed on this phone."
+        }
+        output.text = if (banglaReady) "Voice output test: বাংলা voice প্রস্তুত।" else "Voice output test: বাংলা voice পাওয়া যায়নি; English fallback ব্যবহার করছি।"
+        status.text = "● Voice output পরীক্ষা করছি"
+        val speakResult = tts?.speak(message, TextToSpeech.QUEUE_FLUSH, null, "alex-voice-test")
+        if (speakResult == TextToSpeech.ERROR) {
+            status.text = "Text-to-Speech ব্যর্থ হয়েছে"
+            output.text = "Android TTS engine কথা বলতে পারেনি। Settings-এ Preferred engine ও voice data পরীক্ষা করুন।"
+        }
+    }
+
     private fun speakReply(reply: String, sourcePhrase: String) {
         if (!ttsReady) {
             pendingReply = reply
@@ -557,7 +581,17 @@ class MainActivity : FragmentActivity(), TextToSpeech.OnInitListener {
                 }
                 @Deprecated("Deprecated by Android")
                 override fun onError(utteranceId: String?) {
-                    runOnUiThread { scheduleListening(1000L) }
+                    runOnUiThread {
+                        status.text = "Voice output error — TTS engine পরীক্ষা করুন"
+                        scheduleListening(1000L)
+                    }
+                }
+                override fun onError(utteranceId: String?, errorCode: Int) {
+                    runOnUiThread {
+                        status.text = "Voice output error ($errorCode)"
+                        output.text = "Android Text-to-Speech engine উত্তরটি বলতে পারেনি।"
+                        scheduleListening(1000L)
+                    }
                 }
             })
             pendingReply?.let {
@@ -566,7 +600,7 @@ class MainActivity : FragmentActivity(), TextToSpeech.OnInitListener {
             }
         } else {
             ttsReady = false
-            status.text = "Voice output service চালু হয়নি"
+            status.text = "Voice output service চালু হয়নি — Android TTS engine পরীক্ষা করুন"
         }
     }
 
