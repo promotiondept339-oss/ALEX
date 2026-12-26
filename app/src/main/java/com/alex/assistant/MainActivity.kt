@@ -48,6 +48,7 @@ class MainActivity : FragmentActivity(), TextToSpeech.OnInitListener {
     private val voiceHandler = Handler(Looper.getMainLooper())
     private var voiceEnabled = false
     private var manuallyStopped = false
+    private var consecutiveVoiceErrors = 0
     private val prefs by lazy { getSharedPreferences("alex_secure_memory", MODE_PRIVATE) }
     private val keyAlias = "alex_memory_aes_gcm_v1"
     private val requestAudioPermission = 4102
@@ -193,14 +194,25 @@ class MainActivity : FragmentActivity(), TextToSpeech.OnInitListener {
                             SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> "ইন্টারনেট বা speech service সংযোগ সমস্যা"
                             SpeechRecognizer.ERROR_NO_MATCH -> "কথা বোঝা যায়নি"
                             SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> "Voice service ব্যস্ত, আবার চেষ্টা করুন"
+                            SpeechRecognizer.ERROR_SERVER_DISCONNECTED -> "Speech server সংযোগ বিচ্ছিন্ন — পুনরায় সংযোগ করছি"
                             SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "কোনো কথা শোনা যায়নি"
                             else -> "Voice input সমস্যা (code $error)"
                         }
+                        consecutiveVoiceErrors += 1
                         status.text = reason
                         output.text = reason
                         releaseSpeechRecognizer()
-                        if (error != SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS)
-                            scheduleListening(if (error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY) 1800L else 1100L)
+                        if (error != SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) {
+                            val baseDelay = when (error) {
+                                SpeechRecognizer.ERROR_SERVER_DISCONNECTED -> 3000L
+                                SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> 4000L
+                                SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> 2200L
+                                SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> 900L
+                                else -> 1600L
+                            }
+                            val backoff = (1000L shl consecutiveVoiceErrors.coerceAtMost(4)).coerceAtMost(15000L)
+                            scheduleListening(maxOf(baseDelay, backoff))
+                        }
                     }
                     override fun onResults(results: Bundle?) {
                         speechActive = false
@@ -208,6 +220,7 @@ class MainActivity : FragmentActivity(), TextToSpeech.OnInitListener {
                             ?.firstOrNull().orEmpty()
                         releaseSpeechRecognizer()
                         if (phrase.isNotBlank()) {
+                            consecutiveVoiceErrors = 0
                             handlePhrase(phrase)
                         } else {
                             status.text = "কথা বোঝা যায়নি — আবার শুনছি"
@@ -228,10 +241,11 @@ class MainActivity : FragmentActivity(), TextToSpeech.OnInitListener {
             speechActive = true
             status.text = "● শুনছি — কথা বলুন"
             speechRecognizer?.startListening(intent)
-        } catch (_: Exception) {
+        } catch (error: Exception) {
             speechActive = false
             releaseSpeechRecognizer()
-            status.text = "Speech service চালু করা যায়নি"
+            status.text = "Speech service চালু করা যায়নি: ${error.javaClass.simpleName}"
+            scheduleListening(2500L)
         }
     }
 
@@ -519,6 +533,7 @@ class MainActivity : FragmentActivity(), TextToSpeech.OnInitListener {
                 override fun onDone(utteranceId: String?) {
                     runOnUiThread {
                         status.text = "● আবার শুনছি"
+                        consecutiveVoiceErrors = 0
                         scheduleListening(450L)
                     }
                 }
