@@ -54,7 +54,7 @@ class MainActivity : FragmentActivity(), TextToSpeech.OnInitListener {
             when (action) {
                 "music" -> startActivity(Intent(this, MusicPlayerActivity::class.java))
                 "amp" -> openAmped()
-                "speak" -> requestSpeechConsent()
+                "speak" -> requestSpeechConsent()\n                "research" -> startActivity(Intent(this, AlexBrowserActivity::class.java))
                 "stop" -> emergencyStop()
                 "phone" -> showInstalledApps()
                 "memory" -> showMemory()
