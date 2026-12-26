@@ -102,14 +102,16 @@ class AlexHomeView(
         }
         content.addView(outputView, LinearLayout.LayoutParams(-1, dp(78)))
 
+        val speak = makeButton("🎙   TAP TO SPEAK / আবার চেষ্টা করুন", false)
+        speak.setOnClickListener { onAction("speak") }
+        content.addView(speak, LinearLayout.LayoutParams(-1, dp(50)))
         content.addView(TextView(context).apply {
-            text = "🎙  HANDS-FREE VOICE  •  Alex স্বয়ংক্রিয়ভাবে শুনছে"
-            textSize = 12f
+            text = "HANDS-FREE VOICE • অ্যাপ খোলা থাকলে স্বয়ংক্রিয়ভাবে শুনবে"
+            textSize = 11f
             gravity = Gravity.CENTER
             setTextColor(0xFF72CFFF.toInt())
-            setPadding(dp(8), dp(14), dp(8), dp(14))
-            background = rounded(0xFF101C2D.toInt(), 14)
-        }, LinearLayout.LayoutParams(-1, dp(52)))
+            setPadding(dp(8), dp(8), dp(8), dp(8))
+        }, LinearLayout.LayoutParams(-1, dp(36)))
         val stop = makeButton("■   EMERGENCY STOP", true)
         stop.setOnClickListener { onAction("stop") }
         val stopParams = LinearLayout.LayoutParams(-1, dp(46))
