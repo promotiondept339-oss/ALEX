@@ -86,7 +86,7 @@ class AlexHomeView(
         })
 
         statusView = TextView(context).apply {
-            text = "● ONLINE  ·  TAP TO BEGIN"
+            text = "● VOICE STARTING…"
             textSize = 10f
             gravity = Gravity.CENTER
             setTextColor(0xFF72CFFF.toInt())
@@ -102,9 +102,19 @@ class AlexHomeView(
         }
         content.addView(outputView, LinearLayout.LayoutParams(-1, dp(78)))
 
-        val speak = makeButton("🎙   TAP TO SPEAK  /  কথা বলুন", false)
+        val speak = makeButton("🎙   TAP TO SPEAK / আবার চেষ্টা করুন", false)
         speak.setOnClickListener { onAction("speak") }
-        content.addView(speak, LinearLayout.LayoutParams(-1, dp(54)))
+        content.addView(speak, LinearLayout.LayoutParams(-1, dp(50)))
+        content.addView(TextView(context).apply {
+            text = "HANDS-FREE VOICE • অ্যাপ খোলা থাকলে স্বয়ংক্রিয়ভাবে শুনবে"
+            textSize = 11f
+            gravity = Gravity.CENTER
+            setTextColor(0xFF72CFFF.toInt())
+            setPadding(dp(8), dp(8), dp(8), dp(8))
+        }, LinearLayout.LayoutParams(-1, dp(36)))
+        val voiceTest = makeButton("🔊   TEST ALEX VOICE", true)
+        voiceTest.setOnClickListener { onAction("testvoice") }
+        content.addView(voiceTest, LinearLayout.LayoutParams(-1, dp(44)))
         val stop = makeButton("■   EMERGENCY STOP", true)
         stop.setOnClickListener { onAction("stop") }
         val stopParams = LinearLayout.LayoutParams(-1, dp(46))
@@ -145,7 +155,7 @@ class AlexHomeView(
         }
 
         content.addView(TextView(context).apply {
-            text = "ALEX  •  PRIVATE BY DESIGN\\nVoice starts only when you tap. External actions require your approval."
+            text = "ALEX  •  PRIVATE BY DESIGN\\nHands-free voice while app is open. External actions require your approval."
             textSize = 10f
             gravity = Gravity.CENTER
             setTextColor(0xFF647A98.toInt())
