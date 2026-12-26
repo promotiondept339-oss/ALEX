@@ -49,6 +49,7 @@ class MainActivity : FragmentActivity(), TextToSpeech.OnInitListener {
     private var voiceEnabled = false
     private var manuallyStopped = false
     private var consecutiveVoiceErrors = 0
+    private var usingOnDeviceRecognizer = false
     private val prefs by lazy { getSharedPreferences("alex_secure_memory", MODE_PRIVATE) }
     private val keyAlias = "alex_memory_aes_gcm_v1"
     private val requestAudioPermission = 4102
@@ -62,6 +63,12 @@ class MainActivity : FragmentActivity(), TextToSpeech.OnInitListener {
                 "music" -> startActivity(Intent(this, MusicPlayerActivity::class.java))
                 "amp" -> openAmped()
                 "stop" -> emergencyStop()
+                "speak" -> {
+                    manuallyStopped = false
+                    voiceEnabled = true
+                    if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) startListening()
+                    else ensureMicrophonePermission()
+                }
                 "phone" -> showInstalledApps()
                 "memory" -> showMemory()
                 "privacy" -> showPrivacyDashboard()
@@ -175,7 +182,9 @@ class MainActivity : FragmentActivity(), TextToSpeech.OnInitListener {
         }
         releaseSpeechRecognizer()
         try {
-            speechRecognizer = SpeechRecognizer.createSpeechRecognizer(this).also { recognizer ->
+            val useOnDevice = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && SpeechRecognizer.isOnDeviceRecognitionAvailable(this)
+            usingOnDeviceRecognizer = useOnDevice
+            speechRecognizer = (if (useOnDevice) SpeechRecognizer.createOnDeviceSpeechRecognizer(this) else SpeechRecognizer.createSpeechRecognizer(this)).also { recognizer ->
                 recognizer.setRecognitionListener(object : RecognitionListener {
                     override fun onReadyForSpeech(params: Bundle?) {
                         speechActive = true
@@ -195,11 +204,18 @@ class MainActivity : FragmentActivity(), TextToSpeech.OnInitListener {
                             SpeechRecognizer.ERROR_NO_MATCH -> "কথা বোঝা যায়নি"
                             SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> "Voice service ব্যস্ত, আবার চেষ্টা করুন"
                             SpeechRecognizer.ERROR_SERVER_DISCONNECTED -> "Speech server সংযোগ বিচ্ছিন্ন — পুনরায় সংযোগ করছি"
+                            SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED -> "এই speech service-এ নির্বাচিত ভাষা সমর্থিত নয়"
+                            SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE -> "এই ভাষার speech model ডাউনলোড করা নেই"
                             SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "কোনো কথা শোনা যায়নি"
                             else -> "Voice input সমস্যা (code $error)"
                         }
                         consecutiveVoiceErrors += 1
-                        status.text = reason
+                        if (usingOnDeviceRecognizer && (error == SpeechRecognizer.ERROR_SERVER_DISCONNECTED || error == SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED || error == SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE)) {
+                            usingOnDeviceRecognizer = false
+                            status.text = "$reason — standard speech service-এ fallback করছি"
+                        } else {
+                            status.text = reason
+                        }
                         output.text = reason
                         releaseSpeechRecognizer()
                         if (error != SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) {
