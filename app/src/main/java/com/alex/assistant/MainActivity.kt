@@ -59,7 +59,7 @@ class MainActivity : FragmentActivity(), TextToSpeech.OnInitListener {
                 "phone" -> showInstalledApps()
                 "memory" -> showMemory()
                 "privacy" -> showPrivacyDashboard()
-                "research", "guitar", "stems", "settings" -> {
+                "stems", "settings" -> {
                     val detail = when (action) {
                         "research" -> "Browser & Research"
                         "guitar" -> "Guitar Studio"
